@@ -5,7 +5,7 @@ Total: 7 tasks · 10 sessions. `[ ]` = todo, `[~]` = in progress, `[x]` = merged
 All intel functions are **pure** (snapshot in, result out) and must never raise into the pipeline.
 
 ---
-### RS-01 · Fixture recorder + data notes `[ ]`
+### RS-01 · Fixture recorder + data notes `[x]`
 Sessions 1 · Wave 1 · Depends: none (standalone script) · Unblocks: RS-02
 - `backend/scripts/record_fixtures.py` (PEP 723 inline deps, run with `uv run scripts/record_fixtures.py`): `/admin/reset`, then `/admin/step` ×192 (2 days), dumping all /v1 state every tick → `backend/tests/fixtures/baseline.json`. A 2nd run injects `demand_spike` dhaka ×1.8 at tick 100 for 24 → `spike.json`. Keep files < 5 MB (store demand rows + every 4th full state).
 - `docs/results/data-notes.md`: check the demand formula in SIMULATOR.md against the real data (per profile/hour), noise level, and when stations run dry with no allocations.
@@ -53,3 +53,4 @@ Sessions 1 · Wave 4 · Depends: RS-02, SA-04
 
 ---
 ## Log (newest last: date · task · what changed · notes for next task)
+2026-09-29 · RS-01 · record_fixtures.py (baseline.json, spike.json, 0.9 MB each) + analyze_fixtures.py + data-notes.md · formula confirmed; noise is UNIFORM ±n (std n/√3); events cover start..end_tick inclusive; /v1 state lags demand rows by 1 tick; first baseline stockout tongi DIESEL tick 65; pre-existing failing test_plan_reroutes_around_disruption (greedy, RS-04)
