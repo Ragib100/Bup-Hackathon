@@ -7,6 +7,7 @@ Until the backend is live (RG-05), build against **mocks** that match `docs/CONT
 ---
 ### AR-01 · Frontend skeleton + mocks `[ ]`
 Sessions 2 · Wave 1 · Depends: none · Unblocks: AR-02..05, SA-02
+- **Starting point:** skeleton exists (package.json with ALL deps, Vite, Tailwind, routing, `lib/types.ts`, `api/hooks.ts`, Layout, Dockerfile, nginx). Pages in `src/pages/` are stubs. Run `pnpm install && pnpm dev`. The backend MVP exists, so mocks are optional.
 - pnpm + Vite + React 18 + TS strict + Tailwind + TanStack Query + React Router + Recharts + ESLint.
 - `src/lib/types.ts` = CONTRACTS §2. `src/api/client.ts` fetch wrapper (credentials include, typed errors). `src/mocks/` realistic JSON for every endpoint; `VITE_USE_MOCKS=true` switches the source.
 - Layout: sidebar (Overview, Alerts, Recommendations, Decisions, Health, Chaos), top bar with tick, sim time, "SIMULATED" badge, and health dot.

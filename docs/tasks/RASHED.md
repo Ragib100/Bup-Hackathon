@@ -13,18 +13,21 @@ Sessions 1 · Wave 1 · Depends: none (standalone script) · Unblocks: RS-02
 
 ### RS-02 · Forecast baseline `[ ]`
 Sessions 1 · Wave 2 · Depends: RG-02, RS-01 · Unblocks: RS-03, RS-05
+- **Starting point:** MVP in `intel/forecast.py` (profile prior + calibration). Validate with fixtures, report MAE.
 - `intel/forecast.py`: analytic mean per (station, fuel, future tick) = daily/96 × hour_factor × region_factor × demand_multiplier. std from the noise level. `source="baseline"`.
 - Tests on fixtures: MAE per profile, and the spike fixture shows the multiplier being picked up.
 - Done when: MAE is reported in the test output and documented in `docs/results/forecast.md`.
 
 ### RS-03 · Risk engine `[ ]`
 Sessions 2 · Wave 2 · Depends: RS-02 · Unblocks: RS-04
+- **Starting point:** MVP in `intel/risk.py`. Add depot risk + tests.
 - `intel/risk.py`: projected inventory per tick over the horizon = current + in-transit arrivals (by expected_arrival_tick) − forecast. Outage stations have demand 0. hours_to_stockout, p_stockout (normal approx using cumulative std), level ok/watch/critical (p<0.2 / <0.6 / ≥0.6).
 - Also depot risk: upcoming arrivals incl. DELAYED, and depot inventory vs next-24h regional need.
 - Done when: unit tests cover in-transit, outage, and delayed supply; on the baseline fixture the first critical alert is before the actual first unmet demand.
 
 ### RS-04 · Greedy allocator + recommendation builder `[ ]`
 Sessions 2 · Wave 2 · Depends: RS-03 · Unblocks: RG-06, RS-06, SA-05
+- **Starting point:** MVP in `intel/greedy.py` (+ constraint tests in `tests/test_intel.py`). Split the builder into `recommend.py` if needed.
 - `intel/greedy.py`: sort by hours_to_stockout. Pick an AVAILABLE route (home region first, cross-region backup). Qty = min(need to reach 85% capacity − in-transit, max_shipment, depot inv − reserve, dispatch left this tick). Respect every 409 rule in SIMULATOR.md so the sim never rejects us.
 - `intel/recommend.py`: build `RecommendationIn` with reason, signals, constraints, impact (re-run risk with the shipment added), confidence (from forecast std + data staleness), and 2 alternatives.
 - `plan()` = greedy for now.
@@ -32,6 +35,7 @@ Sessions 2 · Wave 2 · Depends: RS-03 · Unblocks: RG-06, RS-06, SA-05
 
 ### RS-05 · Detection `[ ]`
 Sessions 1 · Wave 3 · Depends: RS-02
+- **Starting point:** MVP in `intel/detect.py`. Add residual z-score spike detection.
 - `intel/detect.py`: demand_spike via residual z-score (actual vs baseline without multiplier) over the last 4 ticks. supply_delay/shortfall via a diff of supply-arrivals between snapshots. route/station/depot status changes. Stale data → `data_stale`. Dedupe: one active alert per (type, entity). Resolve when cleared.
 - Done when: the spike fixture raises `demand_spike` within ≤2 ticks of start, and tests cover each alert type.
 

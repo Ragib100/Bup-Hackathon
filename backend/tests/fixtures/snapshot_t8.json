@@ -1,0 +1,1355 @@
+{
+ "instance": {
+  "id": 1,
+  "scenario_id": "baseline",
+  "scenario_version": "1.0",
+  "seed": 12345,
+  "sim_time": "2026-01-01T02:00:00",
+  "tick": 8,
+  "tick_minutes": 15,
+  "status": "PAUSED"
+ },
+ "regions": [
+  {
+   "id": "region-dhaka",
+   "name": "Dhaka Division",
+   "demand_factor": 1.0
+  },
+  {
+   "id": "region-chattogram",
+   "name": "Chattogram Division",
+   "demand_factor": 1.08
+  }
+ ],
+ "depots": [
+  {
+   "id": "depot-gazipur",
+   "name": "Gazipur Depot",
+   "region_id": "region-dhaka",
+   "status": "OPEN",
+   "dispatch_capacity_per_tick": 12000.0,
+   "capacity": {
+    "DIESEL": 90000,
+    "PETROL": 70000,
+    "OCTANE": 45000
+   },
+   "inventory": {
+    "DIESEL": 60000,
+    "PETROL": 45000,
+    "OCTANE": 26000
+   }
+  },
+  {
+   "id": "depot-patiya",
+   "name": "Patiya Depot",
+   "region_id": "region-chattogram",
+   "status": "OPEN",
+   "dispatch_capacity_per_tick": 11000.0,
+   "capacity": {
+    "DIESEL": 85000,
+    "PETROL": 65000,
+    "OCTANE": 40000
+   },
+   "inventory": {
+    "DIESEL": 55000,
+    "PETROL": 42000,
+    "OCTANE": 24000
+   }
+  }
+ ],
+ "stations": [
+  {
+   "id": "station-mirpur",
+   "name": "Mirpur Fuel Station",
+   "region_id": "region-dhaka",
+   "status": "OPEN",
+   "demand_profile": "urban_high",
+   "demand_multiplier": 1.0,
+   "capacity": {
+    "DIESEL": 15000,
+    "PETROL": 14000,
+    "OCTANE": 9000
+   },
+   "inventory": {
+    "DIESEL": 8509.3,
+    "PETROL": 8391.764,
+    "OCTANE": 4681.919
+   }
+  },
+  {
+   "id": "station-tongi",
+   "name": "Tongi Industrial Station",
+   "region_id": "region-dhaka",
+   "status": "OPEN",
+   "demand_profile": "industrial",
+   "demand_multiplier": 1.0,
+   "capacity": {
+    "DIESEL": 18000,
+    "PETROL": 9000,
+    "OCTANE": 6000
+   },
+   "inventory": {
+    "DIESEL": 10481.563,
+    "PETROL": 5833.163,
+    "OCTANE": 3417.05
+   }
+  },
+  {
+   "id": "station-karnaphuli",
+   "name": "Karnaphuli Highway Station",
+   "region_id": "region-chattogram",
+   "status": "OPEN",
+   "demand_profile": "highway",
+   "demand_multiplier": 1.0,
+   "capacity": {
+    "DIESEL": 14000,
+    "PETROL": 15000,
+    "OCTANE": 9000
+   },
+   "inventory": {
+    "DIESEL": 7810.868,
+    "PETROL": 8740.297,
+    "OCTANE": 4766.782
+   }
+  },
+  {
+   "id": "station-coxsbazar",
+   "name": "Cox's Bazar Regional Station",
+   "region_id": "region-chattogram",
+   "status": "OPEN",
+   "demand_profile": "regional",
+   "demand_multiplier": 1.0,
+   "capacity": {
+    "DIESEL": 12000,
+    "PETROL": 12000,
+    "OCTANE": 7000
+   },
+   "inventory": {
+    "DIESEL": 7088.096,
+    "PETROL": 7048.295,
+    "OCTANE": 3993.618
+   }
+  }
+ ],
+ "routes": [
+  {
+   "id": "route-gazipur-mirpur",
+   "source_depot_id": "depot-gazipur",
+   "destination_station_id": "station-mirpur",
+   "transit_ticks": 2,
+   "max_shipment": 7000.0,
+   "status": "AVAILABLE"
+  },
+  {
+   "id": "route-gazipur-tongi",
+   "source_depot_id": "depot-gazipur",
+   "destination_station_id": "station-tongi",
+   "transit_ticks": 2,
+   "max_shipment": 6500.0,
+   "status": "AVAILABLE"
+  },
+  {
+   "id": "route-patiya-karnaphuli",
+   "source_depot_id": "depot-patiya",
+   "destination_station_id": "station-karnaphuli",
+   "transit_ticks": 2,
+   "max_shipment": 7000.0,
+   "status": "AVAILABLE"
+  },
+  {
+   "id": "route-patiya-coxsbazar",
+   "source_depot_id": "depot-patiya",
+   "destination_station_id": "station-coxsbazar",
+   "transit_ticks": 3,
+   "max_shipment": 6000.0,
+   "status": "AVAILABLE"
+  },
+  {
+   "id": "route-gazipur-karnaphuli",
+   "source_depot_id": "depot-gazipur",
+   "destination_station_id": "station-karnaphuli",
+   "transit_ticks": 4,
+   "max_shipment": 5000.0,
+   "status": "AVAILABLE"
+  },
+  {
+   "id": "route-patiya-mirpur",
+   "source_depot_id": "depot-patiya",
+   "destination_station_id": "station-mirpur",
+   "transit_ticks": 4,
+   "max_shipment": 5000.0,
+   "status": "AVAILABLE"
+  }
+ ],
+ "supply_arrivals": [
+  {
+   "id": "supply-001",
+   "depot_id": "depot-gazipur",
+   "fuel_type": "DIESEL",
+   "quantity": 18000.0,
+   "planned_tick": 12,
+   "actual_tick": null,
+   "status": "SCHEDULED"
+  },
+  {
+   "id": "supply-003",
+   "depot_id": "depot-patiya",
+   "fuel_type": "DIESEL",
+   "quantity": 16000.0,
+   "planned_tick": 14,
+   "actual_tick": null,
+   "status": "SCHEDULED"
+  },
+  {
+   "id": "supply-002",
+   "depot_id": "depot-gazipur",
+   "fuel_type": "PETROL",
+   "quantity": 14000.0,
+   "planned_tick": 16,
+   "actual_tick": null,
+   "status": "SCHEDULED"
+  },
+  {
+   "id": "supply-004",
+   "depot_id": "depot-patiya",
+   "fuel_type": "OCTANE",
+   "quantity": 9000.0,
+   "planned_tick": 20,
+   "actual_tick": null,
+   "status": "SCHEDULED"
+  },
+  {
+   "id": "supply-101",
+   "depot_id": "depot-gazipur",
+   "fuel_type": "DIESEL",
+   "quantity": 12000.0,
+   "planned_tick": 64,
+   "actual_tick": null,
+   "status": "SCHEDULED"
+  },
+  {
+   "id": "supply-102",
+   "depot_id": "depot-gazipur",
+   "fuel_type": "PETROL",
+   "quantity": 10000.0,
+   "planned_tick": 68,
+   "actual_tick": null,
+   "status": "SCHEDULED"
+  },
+  {
+   "id": "supply-103",
+   "depot_id": "depot-gazipur",
+   "fuel_type": "OCTANE",
+   "quantity": 7000.0,
+   "planned_tick": 72,
+   "actual_tick": null,
+   "status": "SCHEDULED"
+  },
+  {
+   "id": "supply-104",
+   "depot_id": "depot-patiya",
+   "fuel_type": "DIESEL",
+   "quantity": 10000.0,
+   "planned_tick": 76,
+   "actual_tick": null,
+   "status": "SCHEDULED"
+  },
+  {
+   "id": "supply-105",
+   "depot_id": "depot-patiya",
+   "fuel_type": "PETROL",
+   "quantity": 8000.0,
+   "planned_tick": 80,
+   "actual_tick": null,
+   "status": "SCHEDULED"
+  },
+  {
+   "id": "supply-106",
+   "depot_id": "depot-patiya",
+   "fuel_type": "OCTANE",
+   "quantity": 6000.0,
+   "planned_tick": 84,
+   "actual_tick": null,
+   "status": "SCHEDULED"
+  },
+  {
+   "id": "supply-201",
+   "depot_id": "depot-gazipur",
+   "fuel_type": "DIESEL",
+   "quantity": 12000.0,
+   "planned_tick": 128,
+   "actual_tick": null,
+   "status": "SCHEDULED"
+  },
+  {
+   "id": "supply-202",
+   "depot_id": "depot-gazipur",
+   "fuel_type": "PETROL",
+   "quantity": 10000.0,
+   "planned_tick": 132,
+   "actual_tick": null,
+   "status": "SCHEDULED"
+  },
+  {
+   "id": "supply-203",
+   "depot_id": "depot-gazipur",
+   "fuel_type": "OCTANE",
+   "quantity": 7000.0,
+   "planned_tick": 136,
+   "actual_tick": null,
+   "status": "SCHEDULED"
+  },
+  {
+   "id": "supply-204",
+   "depot_id": "depot-patiya",
+   "fuel_type": "DIESEL",
+   "quantity": 10000.0,
+   "planned_tick": 140,
+   "actual_tick": null,
+   "status": "SCHEDULED"
+  },
+  {
+   "id": "supply-205",
+   "depot_id": "depot-patiya",
+   "fuel_type": "PETROL",
+   "quantity": 8000.0,
+   "planned_tick": 144,
+   "actual_tick": null,
+   "status": "SCHEDULED"
+  },
+  {
+   "id": "supply-206",
+   "depot_id": "depot-patiya",
+   "fuel_type": "OCTANE",
+   "quantity": 6000.0,
+   "planned_tick": 148,
+   "actual_tick": null,
+   "status": "SCHEDULED"
+  },
+  {
+   "id": "supply-301",
+   "depot_id": "depot-gazipur",
+   "fuel_type": "DIESEL",
+   "quantity": 12000.0,
+   "planned_tick": 192,
+   "actual_tick": null,
+   "status": "SCHEDULED"
+  },
+  {
+   "id": "supply-302",
+   "depot_id": "depot-gazipur",
+   "fuel_type": "PETROL",
+   "quantity": 10000.0,
+   "planned_tick": 196,
+   "actual_tick": null,
+   "status": "SCHEDULED"
+  },
+  {
+   "id": "supply-303",
+   "depot_id": "depot-gazipur",
+   "fuel_type": "OCTANE",
+   "quantity": 7000.0,
+   "planned_tick": 200,
+   "actual_tick": null,
+   "status": "SCHEDULED"
+  },
+  {
+   "id": "supply-304",
+   "depot_id": "depot-patiya",
+   "fuel_type": "DIESEL",
+   "quantity": 10000.0,
+   "planned_tick": 204,
+   "actual_tick": null,
+   "status": "SCHEDULED"
+  },
+  {
+   "id": "supply-305",
+   "depot_id": "depot-patiya",
+   "fuel_type": "PETROL",
+   "quantity": 8000.0,
+   "planned_tick": 208,
+   "actual_tick": null,
+   "status": "SCHEDULED"
+  },
+  {
+   "id": "supply-306",
+   "depot_id": "depot-patiya",
+   "fuel_type": "OCTANE",
+   "quantity": 6000.0,
+   "planned_tick": 212,
+   "actual_tick": null,
+   "status": "SCHEDULED"
+  }
+ ],
+ "events": [],
+ "allocations": [],
+ "demand_history": [
+  {
+   "id": 96,
+   "station_id": "station-coxsbazar",
+   "fuel_type": "OCTANE",
+   "tick": 7,
+   "sim_time": "2026-01-01T01:45:00",
+   "demand_liters": 24.508,
+   "served_liters": 24.508,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 95,
+   "station_id": "station-coxsbazar",
+   "fuel_type": "PETROL",
+   "tick": 7,
+   "sim_time": "2026-01-01T01:45:00",
+   "demand_liters": 60.757,
+   "served_liters": 60.757,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 94,
+   "station_id": "station-coxsbazar",
+   "fuel_type": "DIESEL",
+   "tick": 7,
+   "sim_time": "2026-01-01T01:45:00",
+   "demand_liters": 47.485,
+   "served_liters": 47.485,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 93,
+   "station_id": "station-karnaphuli",
+   "fuel_type": "OCTANE",
+   "tick": 7,
+   "sim_time": "2026-01-01T01:45:00",
+   "demand_liters": 48.891,
+   "served_liters": 48.891,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 92,
+   "station_id": "station-karnaphuli",
+   "fuel_type": "PETROL",
+   "tick": 7,
+   "sim_time": "2026-01-01T01:45:00",
+   "demand_liters": 84.92,
+   "served_liters": 84.92,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 91,
+   "station_id": "station-karnaphuli",
+   "fuel_type": "DIESEL",
+   "tick": 7,
+   "sim_time": "2026-01-01T01:45:00",
+   "demand_liters": 79.296,
+   "served_liters": 79.296,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 90,
+   "station_id": "station-tongi",
+   "fuel_type": "OCTANE",
+   "tick": 7,
+   "sim_time": "2026-01-01T01:45:00",
+   "demand_liters": 9.796,
+   "served_liters": 9.796,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 89,
+   "station_id": "station-tongi",
+   "fuel_type": "PETROL",
+   "tick": 7,
+   "sim_time": "2026-01-01T01:45:00",
+   "demand_liters": 20.758,
+   "served_liters": 20.758,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 88,
+   "station_id": "station-tongi",
+   "fuel_type": "DIESEL",
+   "tick": 7,
+   "sim_time": "2026-01-01T01:45:00",
+   "demand_liters": 66.699,
+   "served_liters": 66.699,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 87,
+   "station_id": "station-mirpur",
+   "fuel_type": "OCTANE",
+   "tick": 7,
+   "sim_time": "2026-01-01T01:45:00",
+   "demand_liters": 38.167,
+   "served_liters": 38.167,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 86,
+   "station_id": "station-mirpur",
+   "fuel_type": "PETROL",
+   "tick": 7,
+   "sim_time": "2026-01-01T01:45:00",
+   "demand_liters": 73.612,
+   "served_liters": 73.612,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 85,
+   "station_id": "station-mirpur",
+   "fuel_type": "DIESEL",
+   "tick": 7,
+   "sim_time": "2026-01-01T01:45:00",
+   "demand_liters": 64.476,
+   "served_liters": 64.476,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 84,
+   "station_id": "station-coxsbazar",
+   "fuel_type": "OCTANE",
+   "tick": 6,
+   "sim_time": "2026-01-01T01:30:00",
+   "demand_liters": 25.482,
+   "served_liters": 25.482,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 83,
+   "station_id": "station-coxsbazar",
+   "fuel_type": "PETROL",
+   "tick": 6,
+   "sim_time": "2026-01-01T01:30:00",
+   "demand_liters": 50.454,
+   "served_liters": 50.454,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 82,
+   "station_id": "station-coxsbazar",
+   "fuel_type": "DIESEL",
+   "tick": 6,
+   "sim_time": "2026-01-01T01:30:00",
+   "demand_liters": 55.329,
+   "served_liters": 55.329,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 81,
+   "station_id": "station-karnaphuli",
+   "fuel_type": "OCTANE",
+   "tick": 6,
+   "sim_time": "2026-01-01T01:30:00",
+   "demand_liters": 54.979,
+   "served_liters": 54.979,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 80,
+   "station_id": "station-karnaphuli",
+   "fuel_type": "PETROL",
+   "tick": 6,
+   "sim_time": "2026-01-01T01:30:00",
+   "demand_liters": 98.282,
+   "served_liters": 98.282,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 79,
+   "station_id": "station-karnaphuli",
+   "fuel_type": "DIESEL",
+   "tick": 6,
+   "sim_time": "2026-01-01T01:30:00",
+   "demand_liters": 89.319,
+   "served_liters": 89.319,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 78,
+   "station_id": "station-tongi",
+   "fuel_type": "OCTANE",
+   "tick": 6,
+   "sim_time": "2026-01-01T01:30:00",
+   "demand_liters": 10.922,
+   "served_liters": 10.922,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 77,
+   "station_id": "station-tongi",
+   "fuel_type": "PETROL",
+   "tick": 6,
+   "sim_time": "2026-01-01T01:30:00",
+   "demand_liters": 20.892,
+   "served_liters": 20.892,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 76,
+   "station_id": "station-tongi",
+   "fuel_type": "DIESEL",
+   "tick": 6,
+   "sim_time": "2026-01-01T01:30:00",
+   "demand_liters": 66.043,
+   "served_liters": 66.043,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 75,
+   "station_id": "station-mirpur",
+   "fuel_type": "OCTANE",
+   "tick": 6,
+   "sim_time": "2026-01-01T01:30:00",
+   "demand_liters": 44.211,
+   "served_liters": 44.211,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 74,
+   "station_id": "station-mirpur",
+   "fuel_type": "PETROL",
+   "tick": 6,
+   "sim_time": "2026-01-01T01:30:00",
+   "demand_liters": 75.636,
+   "served_liters": 75.636,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 73,
+   "station_id": "station-mirpur",
+   "fuel_type": "DIESEL",
+   "tick": 6,
+   "sim_time": "2026-01-01T01:30:00",
+   "demand_liters": 55.795,
+   "served_liters": 55.795,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 72,
+   "station_id": "station-coxsbazar",
+   "fuel_type": "OCTANE",
+   "tick": 5,
+   "sim_time": "2026-01-01T01:15:00",
+   "demand_liters": 23.972,
+   "served_liters": 23.972,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 71,
+   "station_id": "station-coxsbazar",
+   "fuel_type": "PETROL",
+   "tick": 5,
+   "sim_time": "2026-01-01T01:15:00",
+   "demand_liters": 52.289,
+   "served_liters": 52.289,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 70,
+   "station_id": "station-coxsbazar",
+   "fuel_type": "DIESEL",
+   "tick": 5,
+   "sim_time": "2026-01-01T01:15:00",
+   "demand_liters": 48.213,
+   "served_liters": 48.213,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 69,
+   "station_id": "station-karnaphuli",
+   "fuel_type": "OCTANE",
+   "tick": 5,
+   "sim_time": "2026-01-01T01:15:00",
+   "demand_liters": 58.295,
+   "served_liters": 58.295,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 68,
+   "station_id": "station-karnaphuli",
+   "fuel_type": "PETROL",
+   "tick": 5,
+   "sim_time": "2026-01-01T01:15:00",
+   "demand_liters": 96.073,
+   "served_liters": 96.073,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 67,
+   "station_id": "station-karnaphuli",
+   "fuel_type": "DIESEL",
+   "tick": 5,
+   "sim_time": "2026-01-01T01:15:00",
+   "demand_liters": 98.398,
+   "served_liters": 98.398,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 66,
+   "station_id": "station-tongi",
+   "fuel_type": "OCTANE",
+   "tick": 5,
+   "sim_time": "2026-01-01T01:15:00",
+   "demand_liters": 11.101,
+   "served_liters": 11.101,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 65,
+   "station_id": "station-tongi",
+   "fuel_type": "PETROL",
+   "tick": 5,
+   "sim_time": "2026-01-01T01:15:00",
+   "demand_liters": 22.302,
+   "served_liters": 22.302,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 64,
+   "station_id": "station-tongi",
+   "fuel_type": "DIESEL",
+   "tick": 5,
+   "sim_time": "2026-01-01T01:15:00",
+   "demand_liters": 63.005,
+   "served_liters": 63.005,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 63,
+   "station_id": "station-mirpur",
+   "fuel_type": "OCTANE",
+   "tick": 5,
+   "sim_time": "2026-01-01T01:15:00",
+   "demand_liters": 37.378,
+   "served_liters": 37.378,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 62,
+   "station_id": "station-mirpur",
+   "fuel_type": "PETROL",
+   "tick": 5,
+   "sim_time": "2026-01-01T01:15:00",
+   "demand_liters": 79.508,
+   "served_liters": 79.508,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 61,
+   "station_id": "station-mirpur",
+   "fuel_type": "DIESEL",
+   "tick": 5,
+   "sim_time": "2026-01-01T01:15:00",
+   "demand_liters": 66.398,
+   "served_liters": 66.398,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 60,
+   "station_id": "station-coxsbazar",
+   "fuel_type": "OCTANE",
+   "tick": 4,
+   "sim_time": "2026-01-01T01:00:00",
+   "demand_liters": 24.329,
+   "served_liters": 24.329,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 59,
+   "station_id": "station-coxsbazar",
+   "fuel_type": "PETROL",
+   "tick": 4,
+   "sim_time": "2026-01-01T01:00:00",
+   "demand_liters": 58.313,
+   "served_liters": 58.313,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 58,
+   "station_id": "station-coxsbazar",
+   "fuel_type": "DIESEL",
+   "tick": 4,
+   "sim_time": "2026-01-01T01:00:00",
+   "demand_liters": 51.318,
+   "served_liters": 51.318,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 57,
+   "station_id": "station-karnaphuli",
+   "fuel_type": "OCTANE",
+   "tick": 4,
+   "sim_time": "2026-01-01T01:00:00",
+   "demand_liters": 46.847,
+   "served_liters": 46.847,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 56,
+   "station_id": "station-karnaphuli",
+   "fuel_type": "PETROL",
+   "tick": 4,
+   "sim_time": "2026-01-01T01:00:00",
+   "demand_liters": 100.719,
+   "served_liters": 100.719,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 55,
+   "station_id": "station-karnaphuli",
+   "fuel_type": "DIESEL",
+   "tick": 4,
+   "sim_time": "2026-01-01T01:00:00",
+   "demand_liters": 81.77,
+   "served_liters": 81.77,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 54,
+   "station_id": "station-tongi",
+   "fuel_type": "OCTANE",
+   "tick": 4,
+   "sim_time": "2026-01-01T01:00:00",
+   "demand_liters": 9.621,
+   "served_liters": 9.621,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 53,
+   "station_id": "station-tongi",
+   "fuel_type": "PETROL",
+   "tick": 4,
+   "sim_time": "2026-01-01T01:00:00",
+   "demand_liters": 20.335,
+   "served_liters": 20.335,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 52,
+   "station_id": "station-tongi",
+   "fuel_type": "DIESEL",
+   "tick": 4,
+   "sim_time": "2026-01-01T01:00:00",
+   "demand_liters": 61.082,
+   "served_liters": 61.082,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 51,
+   "station_id": "station-mirpur",
+   "fuel_type": "OCTANE",
+   "tick": 4,
+   "sim_time": "2026-01-01T01:00:00",
+   "demand_liters": 36.762,
+   "served_liters": 36.762,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 50,
+   "station_id": "station-mirpur",
+   "fuel_type": "PETROL",
+   "tick": 4,
+   "sim_time": "2026-01-01T01:00:00",
+   "demand_liters": 69.509,
+   "served_liters": 69.509,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 49,
+   "station_id": "station-mirpur",
+   "fuel_type": "DIESEL",
+   "tick": 4,
+   "sim_time": "2026-01-01T01:00:00",
+   "demand_liters": 64.058,
+   "served_liters": 64.058,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 48,
+   "station_id": "station-coxsbazar",
+   "fuel_type": "OCTANE",
+   "tick": 3,
+   "sim_time": "2026-01-01T00:45:00",
+   "demand_liters": 26.141,
+   "served_liters": 26.141,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 47,
+   "station_id": "station-coxsbazar",
+   "fuel_type": "PETROL",
+   "tick": 3,
+   "sim_time": "2026-01-01T00:45:00",
+   "demand_liters": 55.555,
+   "served_liters": 55.555,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 46,
+   "station_id": "station-coxsbazar",
+   "fuel_type": "DIESEL",
+   "tick": 3,
+   "sim_time": "2026-01-01T00:45:00",
+   "demand_liters": 55.853,
+   "served_liters": 55.853,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 45,
+   "station_id": "station-karnaphuli",
+   "fuel_type": "OCTANE",
+   "tick": 3,
+   "sim_time": "2026-01-01T00:45:00",
+   "demand_liters": 56.742,
+   "served_liters": 56.742,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 44,
+   "station_id": "station-karnaphuli",
+   "fuel_type": "PETROL",
+   "tick": 3,
+   "sim_time": "2026-01-01T00:45:00",
+   "demand_liters": 96.633,
+   "served_liters": 96.633,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 43,
+   "station_id": "station-karnaphuli",
+   "fuel_type": "DIESEL",
+   "tick": 3,
+   "sim_time": "2026-01-01T00:45:00",
+   "demand_liters": 90.781,
+   "served_liters": 90.781,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 42,
+   "station_id": "station-tongi",
+   "fuel_type": "OCTANE",
+   "tick": 3,
+   "sim_time": "2026-01-01T00:45:00",
+   "demand_liters": 9.817,
+   "served_liters": 9.817,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 41,
+   "station_id": "station-tongi",
+   "fuel_type": "PETROL",
+   "tick": 3,
+   "sim_time": "2026-01-01T00:45:00",
+   "demand_liters": 19.597,
+   "served_liters": 19.597,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 40,
+   "station_id": "station-tongi",
+   "fuel_type": "DIESEL",
+   "tick": 3,
+   "sim_time": "2026-01-01T00:45:00",
+   "demand_liters": 63.334,
+   "served_liters": 63.334,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 39,
+   "station_id": "station-mirpur",
+   "fuel_type": "OCTANE",
+   "tick": 3,
+   "sim_time": "2026-01-01T00:45:00",
+   "demand_liters": 44.3,
+   "served_liters": 44.3,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 38,
+   "station_id": "station-mirpur",
+   "fuel_type": "PETROL",
+   "tick": 3,
+   "sim_time": "2026-01-01T00:45:00",
+   "demand_liters": 78.678,
+   "served_liters": 78.678,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 37,
+   "station_id": "station-mirpur",
+   "fuel_type": "DIESEL",
+   "tick": 3,
+   "sim_time": "2026-01-01T00:45:00",
+   "demand_liters": 65.161,
+   "served_liters": 65.161,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 36,
+   "station_id": "station-coxsbazar",
+   "fuel_type": "OCTANE",
+   "tick": 2,
+   "sim_time": "2026-01-01T00:30:00",
+   "demand_liters": 28.855,
+   "served_liters": 28.855,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 35,
+   "station_id": "station-coxsbazar",
+   "fuel_type": "PETROL",
+   "tick": 2,
+   "sim_time": "2026-01-01T00:30:00",
+   "demand_liters": 59.486,
+   "served_liters": 59.486,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 34,
+   "station_id": "station-coxsbazar",
+   "fuel_type": "DIESEL",
+   "tick": 2,
+   "sim_time": "2026-01-01T00:30:00",
+   "demand_liters": 51.024,
+   "served_liters": 51.024,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 33,
+   "station_id": "station-karnaphuli",
+   "fuel_type": "OCTANE",
+   "tick": 2,
+   "sim_time": "2026-01-01T00:30:00",
+   "demand_liters": 58.135,
+   "served_liters": 58.135,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 32,
+   "station_id": "station-karnaphuli",
+   "fuel_type": "PETROL",
+   "tick": 2,
+   "sim_time": "2026-01-01T00:30:00",
+   "demand_liters": 94.272,
+   "served_liters": 94.272,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 31,
+   "station_id": "station-karnaphuli",
+   "fuel_type": "DIESEL",
+   "tick": 2,
+   "sim_time": "2026-01-01T00:30:00",
+   "demand_liters": 78.339,
+   "served_liters": 78.339,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 30,
+   "station_id": "station-tongi",
+   "fuel_type": "OCTANE",
+   "tick": 2,
+   "sim_time": "2026-01-01T00:30:00",
+   "demand_liters": 10.995,
+   "served_liters": 10.995,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 29,
+   "station_id": "station-tongi",
+   "fuel_type": "PETROL",
+   "tick": 2,
+   "sim_time": "2026-01-01T00:30:00",
+   "demand_liters": 20.969,
+   "served_liters": 20.969,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 28,
+   "station_id": "station-tongi",
+   "fuel_type": "DIESEL",
+   "tick": 2,
+   "sim_time": "2026-01-01T00:30:00",
+   "demand_liters": 64.443,
+   "served_liters": 64.443,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 27,
+   "station_id": "station-mirpur",
+   "fuel_type": "OCTANE",
+   "tick": 2,
+   "sim_time": "2026-01-01T00:30:00",
+   "demand_liters": 41.77,
+   "served_liters": 41.77,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 26,
+   "station_id": "station-mirpur",
+   "fuel_type": "PETROL",
+   "tick": 2,
+   "sim_time": "2026-01-01T00:30:00",
+   "demand_liters": 80.7,
+   "served_liters": 80.7,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 25,
+   "station_id": "station-mirpur",
+   "fuel_type": "DIESEL",
+   "tick": 2,
+   "sim_time": "2026-01-01T00:30:00",
+   "demand_liters": 56.319,
+   "served_liters": 56.319,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 24,
+   "station_id": "station-coxsbazar",
+   "fuel_type": "OCTANE",
+   "tick": 1,
+   "sim_time": "2026-01-01T00:15:00",
+   "demand_liters": 25.509,
+   "served_liters": 25.509,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 23,
+   "station_id": "station-coxsbazar",
+   "fuel_type": "PETROL",
+   "tick": 1,
+   "sim_time": "2026-01-01T00:15:00",
+   "demand_liters": 59.603,
+   "served_liters": 59.603,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 22,
+   "station_id": "station-coxsbazar",
+   "fuel_type": "DIESEL",
+   "tick": 1,
+   "sim_time": "2026-01-01T00:15:00",
+   "demand_liters": 53.852,
+   "served_liters": 53.852,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 21,
+   "station_id": "station-karnaphuli",
+   "fuel_type": "OCTANE",
+   "tick": 1,
+   "sim_time": "2026-01-01T00:15:00",
+   "demand_liters": 54.015,
+   "served_liters": 54.015,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 20,
+   "station_id": "station-karnaphuli",
+   "fuel_type": "PETROL",
+   "tick": 1,
+   "sim_time": "2026-01-01T00:15:00",
+   "demand_liters": 89.728,
+   "served_liters": 89.728,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 19,
+   "station_id": "station-karnaphuli",
+   "fuel_type": "DIESEL",
+   "tick": 1,
+   "sim_time": "2026-01-01T00:15:00",
+   "demand_liters": 83.528,
+   "served_liters": 83.528,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 18,
+   "station_id": "station-tongi",
+   "fuel_type": "OCTANE",
+   "tick": 1,
+   "sim_time": "2026-01-01T00:15:00",
+   "demand_liters": 10.648,
+   "served_liters": 10.648,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 17,
+   "station_id": "station-tongi",
+   "fuel_type": "PETROL",
+   "tick": 1,
+   "sim_time": "2026-01-01T00:15:00",
+   "demand_liters": 21.284,
+   "served_liters": 21.284,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 16,
+   "station_id": "station-tongi",
+   "fuel_type": "DIESEL",
+   "tick": 1,
+   "sim_time": "2026-01-01T00:15:00",
+   "demand_liters": 64.303,
+   "served_liters": 64.303,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 15,
+   "station_id": "station-mirpur",
+   "fuel_type": "OCTANE",
+   "tick": 1,
+   "sim_time": "2026-01-01T00:15:00",
+   "demand_liters": 37.862,
+   "served_liters": 37.862,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 14,
+   "station_id": "station-mirpur",
+   "fuel_type": "PETROL",
+   "tick": 1,
+   "sim_time": "2026-01-01T00:15:00",
+   "demand_liters": 79.32,
+   "served_liters": 79.32,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 13,
+   "station_id": "station-mirpur",
+   "fuel_type": "DIESEL",
+   "tick": 1,
+   "sim_time": "2026-01-01T00:15:00",
+   "demand_liters": 58.905,
+   "served_liters": 58.905,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 12,
+   "station_id": "station-coxsbazar",
+   "fuel_type": "OCTANE",
+   "tick": 0,
+   "sim_time": "2026-01-01T00:00:00",
+   "demand_liters": 27.586,
+   "served_liters": 27.586,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 11,
+   "station_id": "station-coxsbazar",
+   "fuel_type": "PETROL",
+   "tick": 0,
+   "sim_time": "2026-01-01T00:00:00",
+   "demand_liters": 55.248,
+   "served_liters": 55.248,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 10,
+   "station_id": "station-coxsbazar",
+   "fuel_type": "DIESEL",
+   "tick": 0,
+   "sim_time": "2026-01-01T00:00:00",
+   "demand_liters": 48.83,
+   "served_liters": 48.83,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 9,
+   "station_id": "station-karnaphuli",
+   "fuel_type": "OCTANE",
+   "tick": 0,
+   "sim_time": "2026-01-01T00:00:00",
+   "demand_liters": 55.314,
+   "served_liters": 55.314,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 8,
+   "station_id": "station-karnaphuli",
+   "fuel_type": "PETROL",
+   "tick": 0,
+   "sim_time": "2026-01-01T00:00:00",
+   "demand_liters": 99.076,
+   "served_liters": 99.076,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 7,
+   "station_id": "station-karnaphuli",
+   "fuel_type": "DIESEL",
+   "tick": 0,
+   "sim_time": "2026-01-01T00:00:00",
+   "demand_liters": 87.701,
+   "served_liters": 87.701,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 6,
+   "station_id": "station-tongi",
+   "fuel_type": "OCTANE",
+   "tick": 0,
+   "sim_time": "2026-01-01T00:00:00",
+   "demand_liters": 10.05,
+   "served_liters": 10.05,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 5,
+   "station_id": "station-tongi",
+   "fuel_type": "PETROL",
+   "tick": 0,
+   "sim_time": "2026-01-01T00:00:00",
+   "demand_liters": 20.7,
+   "served_liters": 20.7,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 4,
+   "station_id": "station-tongi",
+   "fuel_type": "DIESEL",
+   "tick": 0,
+   "sim_time": "2026-01-01T00:00:00",
+   "demand_liters": 69.528,
+   "served_liters": 69.528,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 3,
+   "station_id": "station-mirpur",
+   "fuel_type": "OCTANE",
+   "tick": 0,
+   "sim_time": "2026-01-01T00:00:00",
+   "demand_liters": 37.631,
+   "served_liters": 37.631,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 2,
+   "station_id": "station-mirpur",
+   "fuel_type": "PETROL",
+   "tick": 0,
+   "sim_time": "2026-01-01T00:00:00",
+   "demand_liters": 71.273,
+   "served_liters": 71.273,
+   "unmet_liters": 0.0
+  },
+  {
+   "id": 1,
+   "station_id": "station-mirpur",
+   "fuel_type": "DIESEL",
+   "tick": 0,
+   "sim_time": "2026-01-01T00:00:00",
+   "demand_liters": 59.588,
+   "served_liters": 59.588,
+   "unmet_liters": 0.0
+  }
+ ],
+ "metrics": {
+  "served_demand_liters": 5137.285,
+  "unmet_demand_liters": 0.0,
+  "service_level": 1.0,
+  "allocation_liters": 0.0,
+  "allocation_failures": 0
+ }
+}

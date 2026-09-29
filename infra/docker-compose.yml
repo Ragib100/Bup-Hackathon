@@ -1,0 +1,52 @@
+# Run from repo root: make up   (= docker compose -f infra/docker-compose.yml up -d --build)
+# Judges' simulator: make up-app SIM_BASE_URL=<their url>  (skips our simulator).
+name: fuelops
+
+x-app: &app
+  restart: unless-stopped
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  env_file:
+    - path: ../.env
+      required: false
+
+services:
+  simulator:
+    image: asifmahmoud414/bup-fuel-supply-simulator:1.0.0
+    profiles: ["sim"]
+    environment:
+      SIMULATION_SPEED: ${SIMULATION_SPEED:-8}
+      TICK_MINUTES: ${TICK_MINUTES:-15}
+      SIMULATOR_START_MODE: ${SIMULATOR_START_MODE:-paused}
+    ports: ["8000:8000"]
+    networks: [internal]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/v1/health', timeout=2)"]
+      interval: 10s
+      retries: 5
+
+  backend:
+    <<: *app
+    build: ../backend
+    environment:
+      SIM_BASE_URL: ${SIM_BASE_URL:-http://simulator:8000}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+    tmpfs: [/tmp]
+    extra_hosts: ["host.docker.internal:host-gateway"]  # lets SIM_BASE_URL point at a sim on the host
+    networks: [internal]
+
+  frontend:
+    <<: *app
+    build: ../frontend
+    depends_on:
+      backend: { condition: service_healthy }
+    tmpfs: [/tmp, /var/cache/nginx, /var/run]
+    ports: ["3000:8080"]
+    networks: [internal]
+
+  # --- added by Saif's tasks (keep names stable) -------------------------------------------
+  # postgres (RG-03 needs it; SA-02 adds it): postgres:16-alpine, internal only, volume pgdata
+  # prometheus + grafana (SA-04): ./prometheus/prometheus.yml, ./grafana/provisioning, grafana on :3001
+
+networks:
+  internal: {}

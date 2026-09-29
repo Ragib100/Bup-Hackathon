@@ -6,12 +6,14 @@ Total: 7 tasks · 10 sessions. `[ ]` = todo, `[~]` = in progress, `[x]` = merged
 ---
 ### SA-01 · Infra base + Makefile `[ ]`
 Sessions 1 · Wave 1 · Depends: none · Unblocks: SA-02, everyone's local sim
+- **Starting point:** `infra/docker-compose.yml` (sim, backend, frontend), `Makefile`, and Prometheus/Grafana config files exist. Add postgres, prometheus, and grafana services; verify `make up`.
 - `infra/docker-compose.yml`: simulator (pinned 1.0.0), postgres:16-alpine (volume, healthcheck, internal only), prometheus, grafana (pinned tags, `env_file: ../.env`). Networks: `internal` + `public`.
 - `Makefile` at the root with simple commands: `make up`, `make down`, `make logs`, `make sim-run`, `make sim-pause`, `make sim-reset`, `make test`, `make lint`.
 - Done when: `make up`, then `curl localhost:8000/v1/health` returns ok, and Grafana opens on :3001.
 
 ### SA-02 · App services in compose + CI/CD `[ ]`
 Sessions 2 · Wave 2 · Depends: SA-01, RG-01, AR-01
+- **Starting point:** basic `.github/workflows/ci.yml` exists; add the security scans + release.yml.
 - Add backend + frontend to compose (`depends_on: service_healthy`, `read_only`, tmpfs, non-root). Only frontend :3000, grafana :3001, and sim :8000 are published.
 - `.github/workflows/ci.yml`: backend (ruff, mypy, pytest unit), frontend (lint, build), docker build of both, gitleaks, pip-audit, pnpm audit (high), trivy image scan (critical fails the build).
 - `.github/workflows/release.yml` (on tag `v*`): build + push images to GHCR with the version tag, so a rollback means redeploying the previous tag.

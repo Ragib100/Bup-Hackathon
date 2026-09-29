@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: fuelops
+    folder: FuelOps
+    type: file
+    options:
+      path: /etc/grafana/provisioning/dashboards/json

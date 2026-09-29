@@ -50,9 +50,14 @@ Rules for the handoff:
 - List only what truly needs a human: installing with sudo, secrets/API keys in `.env`, accounts or GitHub settings, pushing/merging PRs, checking something in the browser, telling teammates, and anything that failed for you, with its exact error.
 - If nothing is needed beyond push & merge, say so in one line.
 
+## No-conflict file ownership
+- Every file already exists. Owners: see "Owns" at the top of each `docs/tasks/<NAME>.md`. Edit only your own files.
+- Shared files are pre-filled on purpose, so nobody needs to touch them: `backend/pyproject.toml` (all deps), `frontend/package.json` (all deps), `backend/app/main.py` (all routers wired), `infra/docker-compose.yml`. If a change is truly needed, make it in its own tiny PR and tell the group.
+- Stubs are marked `TODO <task-id> (<owner>)`.
+
 ## Stack
 Python 3.12 · uv · FastAPI · Pydantic v2 · SQLAlchemy 2 async + Alembic · PostgreSQL 16 · httpx + tenacity · OR-Tools
-React 18 + Vite + TS · TanStack Query · Tailwind · Recharts · pnpm
+React 18 + Vite + TS · TanStack Query · Tailwind v4 · Recharts · pnpm
 Docker Compose · Prometheus · Grafana · structlog · k6 · GitHub Actions
 LLM: Claude API `claude-haiku-4-5-20251001`, template fallback always.
 
@@ -65,6 +70,12 @@ LLM: Claude API `claude-haiku-4-5-20251001`, template fallback always.
 6. Security: secrets only in `.env` (never commit; keep `.env.example` updated). Pydantic validates all input. Approve/cancel needs `operator`; chaos needs `admin`. Containers run non-root with pinned image tags.
 7. New dependency → add one line to `docs/DECISIONS.md`.
 8. Never commit to `main` directly. One branch + one PR per task.
+9. **The judges' simulator must work with our project, not just our local one.** Judges run the published image and may use another seed, scenario, speed, preloaded events, or a start in RUNNING mode.
+   - The sim URL comes only from `SIM_BASE_URL` (never hard-coded).
+   - Read the world (ids, fuels, routes, capacities) from the API every time. Never hard-code entity ids or quantities in logic. The profile tables in `docs/SIMULATOR.md` are only a forecast prior, with a data-driven fallback.
+   - Parse leniently: unknown fields are ignored, and timestamps may or may not have a timezone. Handle the tick going backwards (a reset) and events that already exist at start.
+   - Never call `/admin/*` in the decision path, and don't rely on the sim being PAUSED.
+   - Before every merge touching `backend/app/sim/`, run `make check-sim` (add `SIM=<url>` to test against a different simulator). It must pass.
 
 ## Commands
 `make up` · `make down` · `make logs` · `make sim-run` / `sim-pause` / `sim-reset` · `make test` · `make lint`

@@ -1,0 +1,10 @@
+# TODO SA-02 (Saif): on tag v*, build + push images to GHCR (rollback = redeploy previous tag).
+name: release
+on:
+  push:
+    tags: ["v*"]
+jobs:
+  placeholder:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "TODO SA-02"
