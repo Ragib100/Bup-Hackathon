@@ -10,6 +10,7 @@ import math
 from collections import defaultdict
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -112,3 +113,23 @@ def naive_formula(snap: Snapshot, horizon: int) -> dict[tuple[str, str], Forecas
             ]
             out[(st.id, fuel)] = Forecast(mean, [m * 0.1 for m in mean], "profile")
     return out
+
+
+def snapshot_at(fixture: dict[str, Any], tick: int) -> Snapshot:
+    """Snapshot for ANY recorded tick: the last full state before it, advanced with that tick's light record
+    (station status, multiplier, inventory; depot inventory) and the demand rows produced so far."""
+    base = max((s for s in fixture["states"] if s["instance"]["tick"] <= tick), key=lambda s: s["instance"]["tick"])
+    light = next(t for t in fixture["ticks"] if t["tick"] == tick)
+    state = json.loads(json.dumps(base))  # deep copy
+    inst = state["instance"]
+    minutes = (tick - inst["tick"]) * inst.get("tick_minutes", 15)
+    inst["sim_time"] = (datetime.fromisoformat(inst["sim_time"]) + timedelta(minutes=minutes)).isoformat()
+    inst["tick"] = tick
+    for st in state["stations"]:
+        st.update(light["stations"].get(st["id"], {}))
+    for d in state["depots"]:
+        d.update(light.get("depots", {}).get(d["id"], {}))
+    state["metrics"] = light.get("metrics", state["metrics"])
+    rows = sorted(fixture["demand_history"], key=lambda r: (r["tick"], r["station_id"], r["fuel_type"]))
+    state["demand_history"] = [r for r in rows if r["tick"] < tick][-HISTORY_ROWS:]
+    return Snapshot.model_validate(state)
