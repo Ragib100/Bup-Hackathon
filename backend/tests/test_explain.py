@@ -207,3 +207,30 @@ def test_provider_choice(monkeypatch: pytest.MonkeyPatch) -> None:
     assert Settings().llm is not None and Settings().llm[0] == "anthropic"  # type: ignore[index]
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
     assert Settings().llm == ("gemini", "g", "gemini-3.8-flash")
+
+
+async def test_quota_error_pauses_calls() -> None:
+    """After a 429 the explainer stops calling for a minute instead of burning the free quota every tick."""
+    calls: list[int] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        return httpx.Response(429, json={"error": {"message": "quota"}})
+
+    llm, fallbacks = gemini(handler)
+    llm.apply([rec(1)], None, on_update=lambda _: None)
+    await settle(llm)
+    llm.apply([rec(2), rec(3)], None, on_update=lambda _: None)  # next tick, new facts
+    await settle(llm)
+    assert len(calls) == 1 and fallbacks == ["llm"]
+
+
+def test_template_for_an_empty_station_does_not_say_100_to_100(snap: Any) -> None:
+    from app.intel.greedy import RecommendationIn
+
+    st, route = snap.stations[0], next(r for r in snap.routes if r.destination_station_id == snap.stations[0].id)
+    r = RecommendationIn(st.id, route.source_depot_id, route.id, "DIESEL", 7000, "x", [], [],
+                         {"risk_before": 1.0, "risk_after": 1.0, "hours_before": 0.0, "hours_after": None}, 0.9,
+                         binding="route max shipment", transit_ticks=2)
+    text, _ = ex.explain(r, snap)
+    assert "100% to 100%" not in text and "out of diesel now" in text and "ends the shortage" in text

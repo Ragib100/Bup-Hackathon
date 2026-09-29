@@ -26,6 +26,7 @@ from app.obs.metrics import record_llm
 from app.schemas import Alert, Recommendation
 from app.sim.models import Snapshot
 
+COOLDOWN_S = 60.0  # pause after a 429/503 from the provider
 SEVERITY_ORDER = {"critical": 0, "warning": 1, "info": 2}
 
 EXPLAIN_SYSTEM = (
@@ -46,14 +47,23 @@ def explain(rec: RecommendationIn, snap: Snapshot) -> tuple[str, str]:
     st, dp = snap.station(rec.station_id), snap.depot(rec.depot_id)
     inv = st.inventory.get(rec.fuel, 0.0) if st else 0.0
     before, after = rec.impact["risk_before"] or 0.0, rec.impact["risk_after"] or 0.0
-    hours = rec.impact["hours_before"]
-    when = f"in about {hours:.1f} hours" if hours is not None else "within the forecast window"
-    text = (
-        f"{st.name if st else rec.station_id} may run out of {rec.fuel.lower()} {when} "
-        f"(now {inv:,.0f} L). Sending {rec.quantity:,.0f} L from {dp.name if dp else rec.depot_id} "
-        f"({rec.transit_ticks} ticks in transit) lowers stockout risk from {before:.0%} to {after:.0%}. "
-        f"Quantity is limited by {rec.binding}."
-    )
+    hours, hours_after = rec.impact["hours_before"], rec.impact["hours_after"]
+    name, src = st.name if st else rec.station_id, dp.name if dp else rec.depot_id
+    arrive_h = (rec.transit_ticks + 1) * snap.instance.tick_minutes / 60
+    if hours is not None and hours < 0.25:
+        situation = f"{name} is out of {rec.fuel.lower()} now (now {inv:,.0f} L)."
+    elif hours is not None:
+        situation = f"{name} may run out of {rec.fuel.lower()} in about {hours:.1f} hours (now {inv:,.0f} L)."
+    else:
+        situation = f"{name} may run short of {rec.fuel.lower()} within the forecast window (now {inv:,.0f} L)."
+    ship = f"Sending {rec.quantity:,.0f} L from {src} (arrives in ~{arrive_h:.1f} h)"
+    if before - after >= 0.01:
+        effect = f"lowers stockout risk from {before:.0%} to {after:.0%}."
+    elif hours_after is None or (hours is not None and hours_after > hours):
+        effect = "ends the shortage when it arrives; until then some demand stays unmet."
+    else:
+        effect = "is the most this route and depot can send now; more is needed after it."
+    text = f"{situation} {ship} {effect} Quantity is limited by {rec.binding}."
     return text, "template"
 
 
@@ -131,10 +141,13 @@ class LLMExplainer:
         self._lock = threading.Lock()  # budget is shared with the summary thread
         self._sem = asyncio.Semaphore(max_concurrent)
         self._no_key_counted: set[int] = set()
+        self._paused_until = 0.0
 
     def _take_budget(self) -> bool:
         with self._lock:
             now = time.monotonic()
+            if now < self._paused_until:  # provider said "too busy / quota": give it a break
+                return False
             while self._calls and now - self._calls[0] > 60:
                 self._calls.popleft()
             if len(self._calls) >= self.per_minute:
@@ -143,6 +156,9 @@ class LLMExplainer:
             return True
 
     def _fail(self, kind: str, result: str, error: str = "") -> None:
+        if result in ("rate_limited", "http_429", "http_503", "http_529"):
+            with self._lock:  # retrying at once only burns quota (free tiers count failed calls too)
+                self._paused_until = time.monotonic() + COOLDOWN_S
         record_llm(kind, result)
         self.on_fallback("llm")
         if error:
