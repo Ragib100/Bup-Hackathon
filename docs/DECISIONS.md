@@ -15,3 +15,4 @@ Format: `YYYY-MM-DD | decision | why`. Newest last. One line each.
 2026-09-29 | Hand-rolled retry + circuit breaker instead of tenacity | ~40 lines, fully tested, one dependency fewer
 2026-09-29 | Compose sim service named `simulator-api` | identical to organizers' compose, so SIM_BASE_URL is the same in both
 2026-09-29 | Postgres 17 (not 16) | image already cached on dev machines; no feature difference for us
+2026-09-29 | ESLint 9 + typescript-eslint + react-hooks for frontend lint | catches hook bugs tsc misses; also bans dangerouslySetInnerHTML/localStorage per frontend rules
