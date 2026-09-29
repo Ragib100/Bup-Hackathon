@@ -28,7 +28,7 @@ If the name or ID is missing, ask for it once.
 
 **Finish**
 7. Mark `[x]`. Append one Log line: `YYYY-MM-DD · ID · what changed · gotchas for next task`.
-8. `git pull --rebase`, then commit on `main` (conventional message, e.g. `feat(sim): resilient client (RG-02)`), then `git push`. If the push fails (auth), tell the user to run `git push`.
+8. `git pull --rebase`, then commit on `main` (conventional message, e.g. `feat(sim): resilient client (RG-02)`), then `git push`. **Never add a `Co-Authored-By: Claude` line (or any Claude/AI attribution) to commits.** If the push fails (auth), tell the user to run `git push`.
 9. End the reply with the handoff below.
 
 ## Handoff format (mandatory: end of EVERY task, and any reply where the user must act)
