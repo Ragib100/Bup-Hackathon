@@ -30,3 +30,4 @@ Format: `YYYY-MM-DD | decision | why`. Newest last. One line each.
 2026-09-29 | Planner default = greedy, LP (OR-Tools GLOP) behind PLANNER=lp | benchmark: identical in baseline/crisis, greedy 94.0% vs LP 93.1% service under stress (docs/results/optimizer.md)
 2026-09-29 | Forecast residual = EWMA per (station, fuel, hour), versioned JSON in backend/models/ (no LightGBM) | +0.4% MAE on the published world (noise floor), −35% on a reshaped day; no new dependency, restart-safe
 2026-09-29 | Gemini timeout 20 s, default model gemini-3.8-flash | free tier measured 3–9 s and 503s; calls run in the background; 2.5-flash is closed to new users
+2026-09-29 | Optional RL = tabular Q-learning choosing greedy's fill target per state (PLANNER=rl) | simple, trains in minutes on the sim, can never produce an illegal shipment (greedy sizes it), falls back to greedy

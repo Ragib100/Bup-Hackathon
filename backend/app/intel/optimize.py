@@ -26,7 +26,7 @@ from ortools.linear_solver import pywraplp  # type: ignore[import-untyped]
 
 from app.intel import greedy
 from app.intel.forecast import Forecast
-from app.intel.greedy import MIN_QTY, Budget, Option, RecommendationIn, options_for, urgent
+from app.intel.greedy import MIN_QTY, REFILL, Budget, Option, RecommendationIn, options_for, urgent
 from app.intel.recommend import build
 from app.intel.risk import Risk, inbound_by_tick
 from app.obs.logging import log
@@ -78,7 +78,7 @@ def plan_lp(snap: Snapshot, risks: list[Risk], fcs: dict[tuple[str, str], Foreca
         sent = [x[(i, j)] for j in range(len(opts))]
         headroom = max(opts[0].limits["station headroom"], 0.0) / k
         solver.Add(solver.Sum(sent) <= headroom)
-        refill = max(max(o.limits["refill to 85%"] for o in opts), 0.0) / k
+        refill = max(max(o.limits[REFILL] for o in opts), 0.0) / k
         need = min(max(r.unmet, 0.0) / k, refill)
         weight = 1.0 + 2.0 * r.p_stockout
         short = solver.NumVar(0.0, solver.infinity(), f"short_{i}")
@@ -121,13 +121,18 @@ def plan_lp(snap: Snapshot, risks: list[Risk], fcs: dict[tuple[str, str], Foreca
 
 
 def plan(snap: Snapshot, risks: list[Risk], fcs: dict[tuple[str, str], Forecast],
-         engine: Literal["lp", "greedy"] | None = None) -> list[RecommendationIn]:
+         engine: Literal["lp", "greedy", "rl"] | None = None) -> list[RecommendationIn]:
     """The planner the pipeline uses: PLANNER setting (default greedy, the benchmark winner, see
     docs/results/optimizer.md). "lp" uses the LP with greedy as the fallback. Never raises for an LP problem."""
     from app.config import settings
 
-    if (engine or settings.planner) == "greedy":
+    chosen = engine or settings.planner
+    if chosen == "greedy":
         return greedy.plan(snap, risks, fcs)
+    if chosen == "rl":  # learned fill target (intel/rl.py), greedy does the legal sizing
+        from app.intel import rl
+
+        return greedy.plan(snap, risks, fcs, fill_target=rl.fill_target(snap, risks))
     try:
         return plan_lp(snap, risks, fcs)
     except Exception as e:  # noqa: BLE001 - any optimizer problem → greedy, counted

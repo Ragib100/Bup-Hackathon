@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     llm_timeout_s: float = 5.0
     llm_max_per_minute: int = 20
     # Planner (RS-06): greedy won the benchmark (docs/results/optimizer.md); "lp" = OR-Tools with greedy fallback.
-    planner: Literal["greedy", "lp"] = "greedy"
+    planner: Literal["greedy", "lp", "rl"] = "greedy"
     gemini_max_per_minute: int = 4  # free tier quota is small and shared by everything using the key
     gemini_timeout_s: float = 20.0  # free tier measured 3–9 s; calls run in the background, never on the tick path
 

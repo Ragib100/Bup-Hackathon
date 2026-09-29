@@ -31,6 +31,7 @@ OUT = Path(__file__).resolve().parents[2] / "docs" / "results" / "optimizer.md"
 
 # Scenarios. Ids are discovered from the world (first region / its first route / second depot), not hard-coded.
 SCENARIOS = ["baseline", "crisis", "stress"]
+ALL_SCENARIOS = [*SCENARIOS, "stress-b"]  # stress-b: a different scarcity mix, never used in RL training
 
 
 def crisis_events(world: dict[str, Any]) -> list[dict[str, Any]]:
@@ -64,13 +65,25 @@ class Disturbed(Exception):
     pass
 
 
+def stress_b_events(world: dict[str, Any]) -> list[dict[str, Any]]:
+    """Unseen by RL training: milder spike on one region only, the OTHER depot constrained, harsher supply cut."""
+    return [
+        {"type": "demand_spike", "start_tick": 6, "duration_ticks": 150,
+         "parameters": {"multiplier": 2.2, "region_ids": [world["regions"][-1]["id"]]}},
+        {"type": "depot_constraint", "start_tick": 4, "duration_ticks": 150,
+         "parameters": {"depot_ids": [world["depots"][-1]["id"]]}},
+        {"type": "supply_shortfall", "start_tick": 1, "duration_ticks": 190, "parameters": {"factor": 0.3}},
+    ]
+
+
 async def run(sim_url: str, engine_name: str, scenario: str, ticks: int) -> dict[str, Any]:
     admin = httpx.AsyncClient(base_url=sim_url, timeout=30)
     await admin.post("/admin/reset")
     await admin.post("/admin/pause")
-    if scenario in ("crisis", "stress"):
+    if scenario != "baseline":
         world = {k: (await admin.get(f"/v1/{k}")).json() for k in ("regions", "stations", "routes", "depots")}
-        for e in (crisis_events if scenario == "crisis" else stress_events)(world):
+        events = {"crisis": crisis_events, "stress": stress_events, "stress-b": stress_b_events}[scenario]
+        for e in events(world):
             (await admin.post("/admin/events", json=e)).raise_for_status()
 
     start_tick = (await admin.get("/v1/instance")).json()["tick"]
@@ -137,10 +150,13 @@ async def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--sim", default="http://localhost:8000")
     ap.add_argument("--ticks", type=int, default=192)
+    ap.add_argument("--engines", default="greedy,lp", help="comma list of greedy, lp, rl")
+    ap.add_argument("--scenarios", default=",".join(SCENARIOS), help=f"comma list of {ALL_SCENARIOS}")
+    ap.add_argument("--out", default=str(OUT))
     args = ap.parse_args()
     rows = []
-    for scenario in SCENARIOS:
-        for engine_name in ("greedy", "lp"):
+    for scenario in args.scenarios.split(","):
+        for engine_name in args.engines.split(","):
             for attempt in range(3):
                 try:
                     r = await run(args.sim, engine_name, scenario, args.ticks)
@@ -153,8 +169,8 @@ async def main() -> None:
                   f"failures {r['failures']} rejected {r['rejected']} ({r['wall_s']:.0f}s)", flush=True)
             rows.append(r)
     text = report(rows, args.sim)
-    OUT.write_text(text)
-    print(f"\nwritten: {OUT}")
+    Path(args.out).write_text(text)  # noqa: ASYNC240 - one write at the very end
+    print(f"\nwritten: {args.out}")
 
 
 if __name__ == "__main__":

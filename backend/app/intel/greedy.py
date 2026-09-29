@@ -17,6 +17,7 @@ from app.intel.risk import Risk, inbound_by_tick
 from app.sim.models import Depot, Route, Snapshot
 
 MIN_QTY = 500.0
+REFILL = "refill target"  # key of the refill limit in Option.limits
 FILL_TARGET = 0.85  # refill up to 85% of capacity (headroom for forecast error; overflow on arrival is lost)
 DEPOT_RESERVE = 0.05  # keep 5% of depot capacity per fuel for whoever needs it next
 DISPATCH_SHARE = {"OPEN": 1.0, "CONSTRAINED": 0.5}  # anything else: not shippable
@@ -84,12 +85,13 @@ def shippable(depot: Depot | None) -> bool:
     return depot is not None and depot.status in DISPATCH_SHARE
 
 
-def size(snap: Snapshot, risk: Risk, route: Route, depot: Depot, budget: Budget) -> tuple[float, str, dict[str, float]]:
+def size(snap: Snapshot, risk: Risk, route: Route, depot: Depot, budget: Budget,
+         fill_target: float = FILL_TARGET) -> tuple[float, str, dict[str, float]]:
     """Largest quantity that breaks no simulator rule and no policy. Returns (liters, binding limit, all limits)."""
     arrival_idx = min(route.transit_ticks, len(risk.projected) - 1) if risk.projected else 0
     level_at_arrival = risk.projected[arrival_idx] if risk.projected else risk.inventory
     limits = {
-        "refill to 85%": FILL_TARGET * risk.capacity - level_at_arrival,
+        REFILL: fill_target * risk.capacity - level_at_arrival,
         "station headroom": risk.capacity - risk.inventory - risk.inbound,  # DESTINATION_CAPACITY + overflow
         "route max shipment": route.max_shipment,  # ROUTE_CAPACITY_EXCEEDED
         "depot stock": budget.stock[depot.id].get(risk.fuel, 0.0),  # INSUFFICIENT_INVENTORY (+ reserve)
@@ -99,7 +101,7 @@ def size(snap: Snapshot, risk: Risk, route: Route, depot: Depot, budget: Budget)
     return math.floor(max(limits[binding], 0.0) / 100) * 100, binding, limits
 
 
-def options_for(snap: Snapshot, risk: Risk, budget: Budget) -> list[Option]:
+def options_for(snap: Snapshot, risk: Risk, budget: Budget, fill_target: float = FILL_TARGET) -> list[Option]:
     """Every feasible route for this (station, fuel), best first."""
     st = snap.station(risk.station_id)
     if st is None:
@@ -111,7 +113,7 @@ def options_for(snap: Snapshot, risk: Risk, budget: Budget) -> list[Option]:
         dp = snap.depot(rt.source_depot_id)
         if dp is None or not shippable(dp) or risk.fuel not in dp.inventory:
             continue
-        qty, binding, limits = size(snap, risk, rt, dp, budget)
+        qty, binding, limits = size(snap, risk, rt, dp, budget, fill_target)
         if qty >= MIN_QTY:
             out.append(Option(rt, dp, qty, binding, limits, cross_region=dp.region_id != st.region_id))
     out.sort(key=lambda o: (o.constrained, o.cross_region, o.route.transit_ticks, -o.quantity))
@@ -126,7 +128,8 @@ def urgent(snap: Snapshot, risks: list[Risk]) -> list[Risk]:
     return out
 
 
-def plan(snap: Snapshot, risks: list[Risk], fcs: dict[tuple[str, str], Forecast]) -> list[RecommendationIn]:
+def plan(snap: Snapshot, risks: list[Risk], fcs: dict[tuple[str, str], Forecast],
+         fill_target: float = FILL_TARGET) -> list[RecommendationIn]:
     """At most one recommendation per (station, fuel). Earlier (more urgent) picks use up depot stock and
     dispatch first, so the whole plan is feasible together, not just each shipment alone."""
     from app.intel.recommend import build  # recommend imports RecommendationIn from here
@@ -140,7 +143,7 @@ def plan(snap: Snapshot, risks: list[Risk], fcs: dict[tuple[str, str], Forecast]
         fc = fcs.get(key)
         if key in seen or fc is None:
             continue
-        opts = options_for(snap, r, budget)
+        opts = options_for(snap, r, budget, fill_target)
         if not opts:
             continue
         seen.add(key)
