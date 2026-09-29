@@ -54,3 +54,4 @@ Sessions 1 · Wave 4 · Depends: RS-02, SA-04
 ---
 ## Log (newest last: date · task · what changed · notes for next task)
 2026-09-29 · RS-01 · record_fixtures.py (baseline.json, spike.json, 0.9 MB each) + analyze_fixtures.py + data-notes.md · formula confirmed; noise is UNIFORM ±n (std n/√3); events cover start..end_tick inclusive; /v1 state lags demand rows by 1 tick; first baseline stockout tongi DIESEL tick 65; pre-existing failing test_plan_reroutes_around_disruption (greedy, RS-04)
+2026-09-29 · RS-01 · merged Rashed's branch to main (took main's uv.lock) + scripts/probe_sim.py for the 4 open sim questions (depot stock timing, dispatch cap, depot_constraint, station overflow) · probes NOT run yet (no Docker on this PC): run it where the sim is up, commit docs/results/sim-probes.md, then update ARCHITECTURE depot policy + greedy headroom

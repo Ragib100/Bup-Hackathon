@@ -68,3 +68,10 @@ With no allocations, every one of the 12 station×fuel pairs runs dry within 2 d
 2. An event affects `duration_ticks + 1` rows (`end_tick` inclusive).
 3. State/event status lag demand rows by one tick.
 4. Depot arrivals are clipped at capacity.
+
+## 6. Open questions (need a live sim): `backend/scripts/probe_sim.py`
+Not answerable from the no-allocation fixtures. Run `cd backend && uv run scripts/probe_sim.py` (it resets the sim) → `docs/results/sim-probes.md`:
+- A. Is depot stock taken at creation (PENDING) or at departure? Real departure/arrival ticks; replay returns 200 or 201?
+- B. What does dispatch capacity "per tick" count?
+- C. Does `depot_constraint` change anything measurable? (sets the CONSTRAINED 50% policy in ARCHITECTURE.md)
+- D. The capacity check ignores in-transit: is fuel above station capacity lost on arrival?
