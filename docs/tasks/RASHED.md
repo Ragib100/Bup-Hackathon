@@ -19,7 +19,7 @@ Sessions 1 · Wave 2 · Depends: RG-02, RS-01 · Unblocks: RS-03, RS-05
 - Tests on fixtures: MAE per profile, and the spike fixture shows the multiplier being picked up.
 - Done when: MAE is reported in the test output and documented in `docs/results/forecast.md`.
 
-### RS-03 · Risk engine `[ ]`
+### RS-03 · Risk engine `[x]`
 Sessions 2 · Wave 2 · Depends: RS-02 · Unblocks: RS-04
 - **Starting point:** MVP in `intel/risk.py`. Add depot risk + tests.
 - `intel/risk.py`: projected inventory per tick over the horizon = current + in-transit arrivals (by expected_arrival_tick) − forecast. Outage stations have demand 0. hours_to_stockout, p_stockout (normal approx using cumulative std), level ok/watch/critical (p<0.2 / <0.6 / ≥0.6).
@@ -56,3 +56,4 @@ Sessions 1 · Wave 4 · Depends: RS-02, SA-04
 2026-09-29 · RS-01 · record_fixtures.py (baseline.json, spike.json, 0.9 MB each) + analyze_fixtures.py + data-notes.md · formula confirmed; noise is UNIFORM ±n (std n/√3); events cover start..end_tick inclusive; /v1 state lags demand rows by 1 tick; first baseline stockout tongi DIESEL tick 65; pre-existing failing test_plan_reroutes_around_disruption (greedy, RS-04)
 2026-09-29 · RS-01 · merged Rashed's branch to main (took main's uv.lock) + scripts/probe_sim.py for the 4 open sim questions (depot stock timing, dispatch cap, depot_constraint, station overflow) · probes NOT run yet (no Docker on this PC): run it where the sim is up, commit docs/results/sim-probes.md, then update ARCHITECTURE depot policy + greedy headroom
 2026-09-29 · RS-02 · forecast.py baseline-2: mean[0]=row T (was T+1, risk skipped a tick), std=mean×n/√3 (uniform noise), demand_spike windows from /v1/events (inclusive, forecast before start, no double count), calibration only if >2 SE, unknown profile → per-hour learned rate; app/intel/evaluate.py replays fixtures; MAE 5.1% = noise floor (docs/results/forecast.md) · touched routes.py (forecast ticks T+k, projection T+k+1, source baseline) + metrics.py (1-step key = T): tell Ragib/Saif; RS-07: use evaluate.evaluate() to compare, source="model"
+2026-09-29 · RS-03 · risk.py: stock never < 0 (+ unmet L), arrival at A counts after row A-1 (conservative), outage only inside event window, new DepotRisk/assess_depot_risk (24 h cover, delayed, overflow) · baseline: every pair critical 6.75–7.75 h before its stockout, 0 false alarms (docs/results/risk.md) · CONTRACTS §3 updated; depot risk not wired into pipeline yet (RS-05/RS-06 use it); arrival order to confirm with probe_sim.py

@@ -115,7 +115,12 @@ def forecast(snap: Snapshot, horizon: int = 32) -> dict[Key, Forecast]
 # intel/risk.py (Rashed)
 @dataclass class Risk: station_id; fuel; inventory; capacity; inbound; expected_demand;
                        hours_to_stockout: float | None; p_stockout: float; level: str; projected: list[float]
+                       unmet: float = 0.0   # expected liters not served over the horizon
+# projected[k] = inventory at tick T+k+1, never < 0; a shipment arriving at tick A counts after row A-1.
 def assess_risk(snap: Snapshot, fcs: dict[Key, Forecast]) -> list[Risk]
+@dataclass class DepotRisk: depot_id; fuel; inventory; capacity; arrivals; delayed; next_arrival_tick: int | None;
+                            need; cover: float | None; overflow; level: str   # over the next 96 ticks (1 day)
+def assess_depot_risk(snap: Snapshot, horizon: int = 96) -> list[DepotRisk]  # not wired into the pipeline yet
 
 # intel/detect.py (Rashed). Returns the conditions that are true NOW, each with a stable `key`.
 # It does not dedupe or resolve: Store.sync_alerts() opens new keys and resolves keys that disappeared.
