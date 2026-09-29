@@ -27,6 +27,14 @@ class Settings(BaseSettings):
     db_timeout_s: float = 2.0
     snapshot_keep: int = 5000
 
+    # Auth (SA-03). Empty JWT_SECRET → random per start (sessions end on restart).
+    # Empty ADMIN_PASSWORD → no admin is seeded.
+    jwt_secret: str = ""
+    jwt_ttl_hours: int = 8
+    admin_password: str = ""
+    cookie_secure: bool = False  # set true when served over HTTPS
+    auth_reads: bool = False  # true → every GET needs a login (turn on once the login page ships, AR-07)
+
     @property
     def database_url(self) -> str:
         return (f"postgresql+asyncpg://{quote_plus(self.postgres_user)}:{quote_plus(self.postgres_password)}"

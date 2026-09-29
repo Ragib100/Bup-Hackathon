@@ -18,3 +18,5 @@ Format: `YYYY-MM-DD | decision | why`. Newest last. One line each.
 2026-09-29 | ESLint 9 + typescript-eslint + react-hooks for frontend lint | catches hook bugs tsc misses; also bans dangerouslySetInnerHTML/localStorage per frontend rules
 2026-09-29 | Next.js 16 App Router (React 19), client pages + standalone server; /api proxied by next.config rewrites | team preference; file-based routing; one node container replaces nginx
 2026-09-29 | Backend image = python:3.12-slim + copied uv binary (0.12.20) | same uv as uv.lock, one base image to download; venv/code split layers keep rebuilds small
+2026-09-29 | In-house sliding-window rate limiter instead of slowapi | works as a FastAPI dependency, keys on (IP, username) for login, contract error shape; slowapi stays unused
+2026-09-29 | AUTH_READS flag (default false) | writes are always protected; reads need login only once the login page exists, so the UI keeps working meanwhile

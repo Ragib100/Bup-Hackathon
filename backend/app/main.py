@@ -1,6 +1,7 @@
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -10,6 +11,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.routes import router
 from app.api.routes_auth import router as auth_router
+from app.api.users import Users
 from app.chaos.routes import router as chaos_router
 from app.config import settings
 from app.decisions.service import DecisionService
@@ -32,6 +34,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if settings.db_enabled:
         repo = Repo(settings.database_url, settings.db_timeout_s, settings.snapshot_keep)
         await repo.restore(store)  # DB down → logs a warning, backend continues in-memory
+    users = Users(repo)
+    await users.load()
+    await users.seed_admin()
+    app.state.users = users
     decisions = DecisionService(store, client)
     engine = Engine(store, client, decisions, repo)
     listener = StreamListener(settings.sim_base_url, engine.wake)
@@ -51,8 +57,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await repo.close()
 
 
-def _error(status: int, code: str, message: str) -> JSONResponse:
-    return JSONResponse({"error": {"code": code, "message": message}}, status_code=status)
+def _error(status: int, code: str, message: str, headers: Mapping[str, str] | None = None) -> JSONResponse:
+    return JSONResponse({"error": {"code": code, "message": message}}, status_code=status, headers=headers)
 
 
 def add_error_handlers(app: FastAPI) -> None:
@@ -67,8 +73,8 @@ def add_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(StarletteHTTPException)
     async def http(_: Request, exc: StarletteHTTPException) -> JSONResponse:
         if isinstance(exc.detail, dict) and "code" in exc.detail:  # raise HTTPException(401, {"code": …})
-            return _error(exc.status_code, str(exc.detail["code"]), str(exc.detail.get("message", "")))
-        return _error(exc.status_code, f"HTTP_{exc.status_code}", str(exc.detail))
+            return _error(exc.status_code, str(exc.detail["code"]), str(exc.detail.get("message", "")), exc.headers)
+        return _error(exc.status_code, f"HTTP_{exc.status_code}", str(exc.detail), exc.headers)
 
     @app.exception_handler(Exception)
     async def crash(_: Request, exc: Exception) -> JSONResponse:
@@ -84,6 +90,17 @@ def create_app() -> FastAPI:
     app.add_middleware(CORSMiddleware, allow_origins=[settings.cors_origin], allow_credentials=True,
                        allow_methods=["GET", "POST", "PUT"], allow_headers=["Content-Type"])
     add_error_handlers(app)
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next: Any) -> Any:
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "same-origin")
+        if request.url.path.startswith("/api/auth"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
     app.include_router(router)
     app.include_router(auth_router)
     app.include_router(chaos_router)

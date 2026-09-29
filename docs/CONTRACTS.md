@@ -24,6 +24,8 @@ Frontend (Arafat) builds against these shapes using mocks. Backend (Ragib/Saif) 
 | GET /api/stream (SSE) | viewer | events below |
 | GET /metrics | internal | Prometheus text |
 
+Auth: httpOnly cookie `fuelops_session` (8h, SameSite=Strict) set by login. Writes always need the role above. GETs need `viewer` only when the backend runs with `AUTH_READS=true` (off until the login page ships). Login is rate-limited to 5 tries/min per (IP, username); approve/reject/cancel to 30/min per IP.
+
 Errors: `{"error":{"code":"UPPER_SNAKE","message":"..."}}` with the correct HTTP status (401/403/404/409/422/429/503).
 - **Every** error uses this shape, including FastAPI's own: exception handlers in `main.py` map `RequestValidationError` → 422 `VALIDATION_ERROR` and `HTTPException` → its status with code `HTTP_<status>` (FastAPI's default `{"detail":…}` must never reach the UI).
 - Codes the UI must handle: `NOT_FOUND` · `NOT_PENDING` (rec already approved/rejected/expired) · `REC_CHANGED` (approve sent an old `updated_tick`: refetch and show the new version) · `NO_DATA` (no snapshot yet) · `SIM_UNAVAILABLE` · `VALIDATION_ERROR` · `UNAUTHORIZED` · `FORBIDDEN` · `RATE_LIMITED`.

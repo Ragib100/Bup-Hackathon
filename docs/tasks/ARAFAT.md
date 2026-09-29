@@ -45,6 +45,7 @@ Sessions 1 · Wave 3 · Depends: RG-05
 
 ### AR-07 · Login, roles, chaos panel `[ ]`
 Sessions 1 · Wave 4 · Depends: SA-03, SA-06
+- **Backend ready (SA-03):** real login works now (`admin` / `ADMIN_PASSWORD` from `.env`, more users: `make user-add U=name ROLE=operator`). When this task ships, set `AUTH_READS=true` in `.env.example` so every page needs a login.
 - Login page, `Me` context, logout. Route guard. Role-based buttons.
 - Chaos page (admin): one-click buttons for the demo crisis script (PLAN.md), a fault form, "Clear faults", manual/auto mode toggle.
 - Done when: viewer/operator/admin each see the correct UI, and the chaos buttons trigger real events.
