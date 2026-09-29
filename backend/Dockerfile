@@ -16,6 +16,7 @@ COPY --from=build /app/.venv /app/.venv
 COPY alembic.ini docker-entrypoint.sh ./
 COPY alembic ./alembic
 COPY app ./app
+COPY models ./models
 RUN /app/.venv/bin/python -m compileall -q app alembic
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 USER app

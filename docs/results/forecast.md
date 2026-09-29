@@ -49,3 +49,16 @@ value for uniform noise within ±1.28σ (σ = n/√3), so the risk engine's unce
   covers that case.
 - Overlapping spikes are assumed to multiply. The fixtures only contain a single spike.
 - RS-07 (learned residual) can only add value where there's structure left beyond the noise floor above.
+
+## Learned residual (RS-07)
+`residual-1` = EWMA of the baseline's relative error per (station, fuel, hour of day), shrunk and significance-gated, multiplied onto `baseline-2`. Tuned by `scripts/train_residual.py` (α=0.3, k=1.0, z=2.0); file `backend/models/residual.json`.
+
+Horizon MAE (L per demand row, 32-row horizon, every recorded state):
+
+| world | baseline | baseline + residual | change |
+|---|---|---|---|
+| baseline | 4.2 | 4.2 | +0.4% |
+| spike | 4.4 | 4.4 | +0.4% |
+| reshaped | 16.9 | 11.0 | -35.1% |
+
+On the published world the baseline is already at the simulator's noise floor, so the residual stays (almost) silent by design. On a world whose daily shape differs from the published hour factors (`reshaped`: lunch peak ×1.35, evening ×0.75), one calibration ratio cannot fix the shape and the residual removes most of that error. Missing/broken model file or any error → plain baseline (`fallback_activations_total{component="forecast_model"}`). Version in use: Prometheus `forecast_model_info{version}` and the station page (`model.version`).

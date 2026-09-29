@@ -1,5 +1,12 @@
 // Mirror of docs/CONTRACTS.md §2. Keep in sync with backend/app/schemas.py.
 // Sim* types stay lenient (status/fuel as string): the judges' simulator may send values we don't know yet.
+/** RS-04: always 2. "route"/"partial" can be submitted as they are (the backend falls back to them on
+ *  ROUTE_DISRUPTED); "defer" = same shipment a tick later; "wait" = do nothing (no route). */
+export type Alternative = {
+  kind: "route" | "partial" | "defer" | "wait";
+  depot_id?: string; route_id?: string; quantity: number; note: string;
+  risk_after: number | null; hours_after: number | null;
+};
 export type Fuel = "DIESEL" | "PETROL" | "OCTANE";
 export const FUELS: Fuel[] = ["DIESEL", "PETROL", "OCTANE"];
 export type Level = "ok" | "watch" | "critical";
@@ -71,7 +78,7 @@ export interface Recommendation {
   constraints: string[];
   impact: { risk_before: number | null; risk_after: number | null; hours_before: number | null; hours_after: number | null };
   confidence: number;
-  alternatives: { depot_id: string; route_id: string; quantity: number; note: string }[];
+  alternatives: Alternative[];
   engine: "lp" | "greedy";
   explanation: string; explanation_source: "llm" | "template";
 }

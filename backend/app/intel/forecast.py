@@ -42,6 +42,7 @@ class Forecast:
     std: list[float]
     source: str  # "profile" | "recent" | "none"
     calibration: float = 1.0
+    model: str = VERSION  # model version that produced it ("baseline-2" or "baseline-2+residual-1", RS-07)
 
     @property
     def total(self) -> float:
@@ -165,6 +166,25 @@ def _recent_forecast(
 
 
 def forecast(snap: Snapshot, horizon: int = 32) -> dict[tuple[str, str], Forecast]:
+    """Baseline + learned residual (RS-07). Any residual problem → the plain baseline, counted as a fallback."""
+    from app.intel import residual  # residual builds on this module
+
+    fcs = baseline_forecast(snap, horizon)
+    params = residual.current_params()
+    if params is None:
+        return fcs
+    try:
+        return residual.apply(snap, fcs, params)
+    except Exception as e:  # noqa: BLE001 - the forecast must never fail because of the model
+        from app.obs.logging import log
+        from app.obs.metrics import record_fallback
+
+        log.warning("fallback", component="forecast_model", error=f"{type(e).__name__}: {e}"[:200])
+        record_fallback("forecast_model")
+        return fcs
+
+
+def baseline_forecast(snap: Snapshot, horizon: int = 32) -> dict[tuple[str, str], Forecast]:
     hist: dict[tuple[str, str], list[tuple[int, float]]] = defaultdict(list)
     for row in snap.demand_history:
         if row.tick < snap.tick:  # rows ≥ T can't exist yet; ignore them if a sim ever sends them

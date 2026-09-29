@@ -1,10 +1,12 @@
 """SA-05: template path without a key, LLM path with a (fake) client, every failure falls back."""
 
 import asyncio
+import json
 from types import SimpleNamespace
 from typing import Any
 
 import anthropic
+import httpx
 import httpx2
 import pytest
 
@@ -131,3 +133,77 @@ def test_incident_summary_template_and_llm() -> None:
         assert ex.summarize_incident([], None)[1] == "template"  # nothing to summarize → no call
     finally:
         ex.configure(None)
+
+
+# --- Gemini (free-tier alternative) ------------------------------------------------------------
+def gemini(handler: Any) -> tuple[ex.LLMExplainer, list[str]]:
+    from app.intel.llm_gemini import GeminiAsync, GeminiSync
+
+    fallbacks: list[str] = []
+    llm = ex.LLMExplainer("", "gemini-3.8-flash", on_fallback=fallbacks.append,
+                          async_client=GeminiAsync("test-key", 5, transport=httpx.MockTransport(handler)),
+                          sync_client=GeminiSync("test-key", 5, transport=httpx.MockTransport(handler)))
+    return llm, fallbacks
+
+
+def gemini_answer(text: str, finish: str = "STOP") -> httpx.Response:
+    return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": text}]}, "finishReason": finish}]})
+
+
+async def test_gemini_text_replaces_template_and_key_stays_out_of_the_url() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(req)
+        return gemini_answer("Mirpur runs dry in 4 hours; this shipment prevents it.")
+
+    llm, fallbacks = gemini(handler)
+    r = rec()
+    llm.apply([r], None, on_update=lambda _: None)
+    await settle(llm)
+    assert r.explanation_source == "llm" and "Mirpur" in r.explanation and not fallbacks
+    req = seen[0]
+    assert req.url.path == "/v1beta/models/gemini-3.8-flash:generateContent"
+    assert req.headers["x-goog-api-key"] == "test-key" and "test-key" not in str(req.url)
+    body = json.loads(req.content)
+    assert "never invent" in body["systemInstruction"]["parts"][0]["text"]
+    assert body["generationConfig"]["maxOutputTokens"] >= 1024
+
+
+@pytest.mark.parametrize(("response", "result"), [
+    (httpx.Response(429, json={"error": {"message": "quota"}}), "rate_limited"),
+    (httpx.Response(400, json={"error": {"message": "API key not valid"}}), "http_400"),
+    (gemini_answer("", "SAFETY"), "refusal"),
+    (httpx.Response(200, json={"promptFeedback": {"blockReason": "OTHER"}}), "refusal"),
+])
+async def test_gemini_failures_keep_the_template(response: httpx.Response, result: str) -> None:
+    llm, fallbacks = gemini(lambda req: response)
+    r = rec()
+    llm.apply([r], None, on_update=lambda _: None)
+    await settle(llm)
+    assert r.explanation_source == "template" and fallbacks == ["llm"]
+
+
+def test_gemini_timeout_falls_back_in_incident_summary() -> None:
+    def handler(req: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("slow", request=req)
+
+    llm, fallbacks = gemini(handler)
+    alert = Alert(id=1, tick=5, type="stockout_risk", severity="critical", message="Mirpur DIESEL in 2h")
+    assert llm.summarize_sync([alert], None) == "" and fallbacks == ["llm"]
+
+
+def test_provider_choice(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.config import Settings
+
+    base = {"POSTGRES_PASSWORD": "", "ANTHROPIC_API_KEY": "", "GEMINI_API_KEY": "", "LLM_PROVIDER": "auto",
+            "GEMINI_MODEL": "gemini-3.8-flash"}  # independent of the developer's own .env
+    for k, v in base.items():
+        monkeypatch.setenv(k, v)
+    assert Settings().llm is None
+    monkeypatch.setenv("GEMINI_API_KEY", "g")
+    assert Settings().llm == ("gemini", "g", "gemini-3.8-flash")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "a")
+    assert Settings().llm is not None and Settings().llm[0] == "anthropic"  # type: ignore[index]
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    assert Settings().llm == ("gemini", "g", "gemini-3.8-flash")

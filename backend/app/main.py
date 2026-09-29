@@ -16,6 +16,7 @@ from app.chaos.routes import router as chaos_router
 from app.config import settings
 from app.decisions.service import DecisionService
 from app.intel.explain import LLMExplainer, configure
+from app.intel.llm_gemini import GeminiAsync, GeminiSync
 from app.obs.logging import log, setup_logging
 from app.obs.metrics import setup_metrics
 from app.obs.requests import RequestStats
@@ -24,6 +25,19 @@ from app.sim.client import SimClient
 from app.sim.stream import StreamListener
 from app.state.repo import Repo
 from app.state.store import Store
+
+
+def make_explainer(store: Store) -> LLMExplainer:
+    """Claude or Gemini (free tier), chosen by LLM_PROVIDER + which key is set; no key → templates."""
+    llm = settings.llm
+    if llm is not None and llm[0] == "gemini":
+        _, key, model = llm
+        return LLMExplainer("", model, per_minute=settings.gemini_max_per_minute, on_fallback=store.record_fallback,
+                            async_client=GeminiAsync(key, settings.gemini_timeout_s),
+                            sync_client=GeminiSync(key, settings.gemini_timeout_s))
+    key, model = (llm[1], llm[2]) if llm else ("", settings.llm_model)
+    return LLMExplainer(key, model, settings.llm_timeout_s, settings.llm_max_per_minute,
+                        on_fallback=store.record_fallback)
 
 
 @asynccontextmanager
@@ -35,8 +49,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if settings.db_enabled:
         repo = Repo(settings.database_url, settings.db_timeout_s, settings.snapshot_keep)
         await repo.restore(store)  # DB down → logs a warning, backend continues in-memory
-    configure(LLMExplainer(settings.anthropic_api_key, settings.llm_model, settings.llm_timeout_s,
-                           settings.llm_max_per_minute, on_fallback=store.record_fallback))
+    configure(make_explainer(store))
     users = Users(repo)
     await users.load()
     await users.seed_admin()
@@ -50,7 +63,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     tasks = [asyncio.create_task(engine.run_forever()), asyncio.create_task(listener.run_forever())]
     log.info("startup", sim_base_url=settings.sim_base_url, mode=settings.decision_mode,
              database="enabled" if repo else "disabled (no POSTGRES_PASSWORD)",
-             llm=settings.llm_model if settings.anthropic_api_key else "disabled (no ANTHROPIC_API_KEY): templates")
+             llm="/".join(settings.llm[::2]) if settings.llm else "disabled (no API key): templates")
     engine.wake()
     yield
     for t in tasks:

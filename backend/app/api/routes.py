@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from app.api.deps import Admin, Operator, rate_limit, reader
 from app.decisions.service import DecisionError
 from app.intel.explain import summarize_incident
-from app.intel.forecast import VERSION as FORECAST_VERSION
+from app.obs import metrics
 from app.obs.requests import RequestStats
 from app.schemas import Alert, ApproveBody, Decision, IncidentSummary, ModeBody, Recommendation, RejectBody
 from app.sim.client import SimError
@@ -80,7 +80,9 @@ async def health(request: Request) -> dict[str, Any]:
         "forecast": {"status": "ok" if fresh and not store.fallbacks.get("forecast") else "degraded",
                      "detail": f"last run {store.last_pipeline_ms:.0f} ms" if store.last_pipeline_ms else None},
         "decision_engine": {"status": "ok" if fresh else "degraded",
-                            "detail": f"mode {s.engine.mode}, fallbacks {sum(store.fallbacks.values())}"},
+                            "detail": f"mode {s.engine.mode}"
+                            + (f" (auto paused: {s.engine.auto_blocked})" if s.engine.auto_blocked else "")
+                            + f", fallbacks {sum(store.fallbacks.values())}"},
     }
     statuses = {c["status"] for c in components.values()}
     overall = "down" if sim["status"] == "down" and store.snapshot is None else (
@@ -139,8 +141,8 @@ async def station_forecast(request: Request, station_id: str, fuel: str = Query(
         "forecast": [{"tick": t, "mean": m, "lo": max(m - 1.28 * sd, 0), "hi": m + 1.28 * sd}
                      for t, m, sd in zip(rows_ahead, fc.mean, fc.std, strict=True)],
         "projection": [{"tick": t + 1, "inventory": v} for t, v in zip(rows_ahead, risk.projected, strict=True)],
-        "model": {"source": "model" if fc.source == "model" else "baseline", "version": FORECAST_VERSION,
-                  "mae": None},
+        "model": {"source": "model" if "+" in fc.model else "baseline", "version": fc.model,
+                  "mae": metrics.last_mae},
         "risk": {k: v for k, v in asdict(risk).items() if k != "projected"},
     }
 

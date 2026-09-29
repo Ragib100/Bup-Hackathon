@@ -40,10 +40,11 @@
 Vars `x[route,fuel] ≥ 0`. Minimize Σ weighted projected shortfall at t+transit + small transport cost (transit_ticks).
 Constraints: x ≤ max_shipment (split if larger); Σ per depot ≤ dispatch_capacity − pending; ≤ depot inventory − reserve for known upcoming need; station inv + in-transit + x ≤ capacity; route AVAILABLE; station OPEN.
 Greedy fallback: sort station×fuel by hours-to-stockout, ship min(need, caps) from the nearest AVAILABLE route.
+**Default = greedy** (`PLANNER=greedy`): it won `docs/results/optimizer.md` (equal in baseline/crisis, better under stress: urgent-first beats spreading scarce capacity). `PLANNER=lp` runs the LP (`intel/optimize.py`, GLOP, 2 s) with greedy as the counted fallback.
 
 **Depot status policy** (used by greedy and LP):
 - `OPEN` → full `dispatch_capacity_per_tick`.
-- `CONSTRAINED` → still shippable (sim accepts it), but plan with **50%** of dispatch capacity, rank its routes after routes from OPEN depots, and add `"depot constrained: dispatch capped at 50%"` to the recommendation's constraints. RS-01 checks whether the sim really limits anything; tune the 50% from that.
+- `CONSTRAINED` → still shippable (sim accepts it), but plan with **50%** of dispatch capacity, rank its routes after routes from OPEN depots, and add `"depot constrained: dispatch capped at 50%"` to the recommendation's constraints. Probed (docs/results/sim-probes.md): the sim does **not** limit CONSTRAINED depots, so the 50% is our own caution, kept because the status signals reduced capacity.
 - Any other status (the sim has a `DEPOT_CLOSED` code, so more statuses may exist) → not shippable.
 
 ## Resilience matrix

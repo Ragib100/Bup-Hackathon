@@ -135,7 +135,10 @@ export const recommendations: Recommendation[] = [
     constraints: ["route max shipment 7000 L", "transit 2 ticks", "depot DIESEL stock left 38200 L",
       "depot dispatch left this tick 6000 L", "limited by: refill target"],
     impact: { risk_before: 0.72, risk_after: 0.19, hours_before: 6.2, hours_after: null }, confidence: 0.81,
-    alternatives: [{ depot_id: "depot-patiya", route_id: "route-patiya-mirpur", quantity: 5000, note: "transit 4 ticks, limited by route max shipment" }],
+    alternatives: [
+      { kind: "route", depot_id: "depot-patiya", route_id: "route-patiya-mirpur", quantity: 5000, note: "transit 4 ticks, limited by route max shipment, cross-region backup", risk_after: 0.08, hours_after: null },
+      { kind: "wait", quantity: 0, note: "do nothing this tick (risk stays as it is)", risk_after: 0.92, hours_after: 3.2 },
+    ],
     explanation: "Mirpur Fuel Station may run out of diesel in about 6.2 hours (now 8,400 L). Sending 5,000 L from Gazipur Depot "
       + "(2 ticks in transit) lowers stockout risk from 72% to 19%. Quantity is limited by refill target.",
   }),

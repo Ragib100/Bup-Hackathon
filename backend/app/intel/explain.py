@@ -1,7 +1,8 @@
 """Human-readable explanations (SA-05).
 
 * `explain()` / `summarize_incident()` return instantly with a deterministic template.
-* `LLMExplainer` upgrades texts with the Claude API in the background, never on the tick path:
+* `LLMExplainer` upgrades texts with the Claude API (or Gemini: llm_gemini.py) in the background, never on the
+  tick path:
   cached by the facts that matter (route, quantity, hours, risk), max 2 calls in flight, a per-minute
   budget, 5s timeout, no SDK retries. Any failure (no key, timeout, rate limit, API error, empty answer)
   keeps the template and counts a `fallback_activations_total{component="llm"}`.
@@ -19,6 +20,7 @@ from typing import Any
 import anthropic
 
 from app.intel.greedy import RecommendationIn
+from app.intel.llm_gemini import LLMCallError
 from app.obs.logging import log
 from app.obs.metrics import record_llm
 from app.schemas import Alert, Recommendation
@@ -198,6 +200,8 @@ class LLMExplainer:
             self._fail("explain", f"http_{e.status_code}", str(e))
         except anthropic.APIConnectionError as e:
             self._fail("explain", "connection", str(e))
+        except LLMCallError as e:  # Gemini (llm_gemini.py)
+            self._fail("explain", e.result, str(e))
         except Exception as e:  # noqa: BLE001 - never let an LLM problem escape
             self._fail("explain", "error", f"{type(e).__name__}: {e}")
         finally:
@@ -226,6 +230,9 @@ class LLMExplainer:
             return ""
         except anthropic.APIConnectionError as e:
             self._fail("incident", "connection", str(e))
+            return ""
+        except LLMCallError as e:
+            self._fail("incident", e.result, str(e))
             return ""
         text = _text_of(message)
         if not text:

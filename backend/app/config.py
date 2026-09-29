@@ -36,10 +36,28 @@ class Settings(BaseSettings):
     auth_reads: bool = False
 
     # GenAI explanations (SA-05). Empty key → template texts only (counted as llm fallbacks).
+    # LLM_PROVIDER: auto = Claude if ANTHROPIC_API_KEY is set, else Gemini if GEMINI_API_KEY is set, else templates.
+    llm_provider: Literal["auto", "anthropic", "gemini"] = "auto"
     anthropic_api_key: str = ""
     llm_model: str = "claude-haiku-4-5"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.8-flash"
     llm_timeout_s: float = 5.0
-    llm_max_per_minute: int = 20  # true → every GET needs a login (turn on once the login page ships, AR-07)
+    llm_max_per_minute: int = 20
+    # Planner (RS-06): greedy won the benchmark (docs/results/optimizer.md); "lp" = OR-Tools with greedy fallback.
+    planner: Literal["greedy", "lp"] = "greedy"
+    gemini_max_per_minute: int = 8  # free tier allows ~10 requests/min; stay under it
+    gemini_timeout_s: float = 20.0  # free tier measured 3–9 s; calls run in the background, never on the tick path
+
+    @property
+    def llm(self) -> tuple[str, str, str] | None:
+        """(provider, api key, model) that will be used, or None → templates only."""
+        use_claude = self.llm_provider == "anthropic" or (self.llm_provider == "auto" and self.anthropic_api_key)
+        if use_claude and self.anthropic_api_key:
+            return "anthropic", self.anthropic_api_key, self.llm_model
+        if self.llm_provider in ("gemini", "auto") and self.gemini_api_key:
+            return "gemini", self.gemini_api_key, self.gemini_model
+        return None
 
     @property
     def database_url(self) -> str:

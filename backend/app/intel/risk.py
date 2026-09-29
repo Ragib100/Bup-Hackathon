@@ -3,8 +3,8 @@
 Station timing (see forecast.py): at sim tick T the next step consumes demand row T. `projected[k]` is the
 inventory at tick T+k+1, after row T+k.
 - Inventory never goes below 0 (the sim serves min(demand, stock)); the shortfall is counted as `unmet`.
-- A shipment with expected arrival tick A is added AFTER row A-1 is consumed. That is the conservative
-  order (earlier alerts); scripts/probe_sim.py checks the real one.
+- A shipment with arrival tick A reaches the station after row A is consumed (visible from tick A+1),
+  measured by scripts/probe_sim.py (docs/results/sim-probes.md, probe A).
 - Outage: no sales while a station_outage event covers the row (or for the whole horizon if the station
   is OUTAGE and no event explains it).
 - p_stockout: P(stock runs out within the horizon) with a normal approximation of the summed forecast noise.
@@ -108,7 +108,7 @@ def evaluate(snap: Snapshot, station_id: str, fuel: str, fc: Forecast, arrivals:
             sd = math.sqrt(var)
             p_max = max(p_max, (1.0 if after <= 0 else 0.0) if sd == 0 else _phi(-after / sd))
             level_now = max(after, 0.0)
-        level_now += arrivals.get(row + 1, 0.0)  # arrives at tick row+1, after row's demand
+        level_now += arrivals.get(row, 0.0)  # arrival tick A lands after row A (sim-probes.md A)
         projected.append(level_now)
 
     if p_max >= CRITICAL_P or (hts is not None and hts <= CRITICAL_HOURS):

@@ -17,7 +17,8 @@ from app.decisions.service import DecisionError, DecisionService
 from app.intel.detect import AlertIn, detect
 from app.intel.explain import explain, get_explainer, summarize_incident
 from app.intel.forecast import Forecast, forecast
-from app.intel.greedy import RecommendationIn, plan
+from app.intel.greedy import RecommendationIn
+from app.intel.optimize import plan
 from app.intel.risk import Risk, assess_risk
 from app.obs import metrics
 from app.obs.logging import log
@@ -30,6 +31,10 @@ from app.state.store import Store
 POLL_INTERVAL_S = 2.0
 LIVE_REFRESH_S = 10.0  # with SSE up, ticks wake us; this only catches changes while PAUSED
 SYS_DEGRADED, SYS_INVALID = "sys:sim_degraded", "sys:sim_invalid_response"
+
+
+REC_GRACE_TICKS = 8  # a card stays at least 8 ticks (2 sim hours) after the planner last proposed it …
+REC_GRACE_S = 60.0  # … and at least 60 real seconds, so an operator can read it at any sim speed
 
 
 def _materially_changed(cur: Recommendation, new: RecommendationIn) -> bool:
@@ -51,6 +56,7 @@ class Engine:
         self._wake = asyncio.Event()
         self._last_full = 0.0
         self._incident_task: asyncio.Task[None] | None = None
+        self.auto_blocked: str | None = None  # why auto mode is paused right now (None = not paused)
 
     def wake(self) -> None:
         self._wake.set()
@@ -160,14 +166,45 @@ class Engine:
             alerts=len(store.active_alert_keys))
         store.publish("state.updated", {"tick": snap.tick})
 
-        if self.mode == "auto" and not snap.stale and self.client.breaker.state == "closed":
-            for rec in list(store.recommendations.values()):
-                if rec.status == "pending" and rec.confidence >= settings.auto_confidence_min:
-                    try:
-                        await self.decisions.approve(rec.id, actor="auto", mode="auto")
-                    except DecisionError as e:  # e.g. an operator decided it in the meantime
-                        log.info("auto_approve_skipped", rec_id=rec.id, code=e.code)
+        await self._auto_approve(snap)
         await self._save()
+
+    def auto_block_reason(self, snap: Snapshot) -> str | None:
+        """Why auto mode may not submit right now (None = it may). Low-confidence recs are handled per rec."""
+        if self.mode != "auto":
+            return None
+        if snap.stale:
+            return "simulator data is stale"
+        if self.client.breaker.state != "closed":
+            return f"simulator circuit breaker {self.client.breaker.state}"
+        if self.store.degraded:
+            return "degraded mode"
+        return None
+
+    async def _auto_approve(self, snap: Snapshot) -> None:
+        """Auto mode: submit pending recs with confidence ≥ AUTO_CONFIDENCE_MIN, only when the data can be
+        trusted. Everything else stays pending for a human."""
+        if self.mode != "auto":
+            self.auto_blocked = None
+            return
+        blocked = self.auto_block_reason(snap)
+        if blocked != self.auto_blocked:  # log/audit only when the reason changes, not every tick
+            if blocked:
+                log.warning("auto_paused", reason=blocked)
+                self.store.audit("system", "auto_paused", detail={"reason": blocked})
+            elif self.auto_blocked is not None:
+                log.info("auto_resumed")
+                self.store.audit("system", "auto_resumed")
+            self.auto_blocked = blocked
+        if blocked:
+            return
+        for rec in list(self.store.recommendations.values()):
+            if rec.status != "pending" or rec.confidence < settings.auto_confidence_min:
+                continue  # low confidence: needs human review, stays pending
+            try:
+                await self.decisions.approve(rec.id, actor="auto", mode="auto", updated_tick=rec.updated_tick)
+            except DecisionError as e:  # e.g. an operator decided it in the meantime
+                log.info("auto_approve_skipped", rec_id=rec.id, code=e.code)
 
     def _intel(self, snap: Snapshot) -> tuple[dict[tuple[str, str], Forecast], list[Risk]]:
         store, horizon = self.store, settings.forecast_horizon_ticks
@@ -218,6 +255,19 @@ class Engine:
         if self.repo is not None:
             await self.repo.flush(self.store)
 
+    def _should_expire(self, rec: Recommendation, tick: int, now_s: float) -> bool:
+        """The planner can skip a pair for a tick (risk near a threshold, depot capacity taken by a more urgent
+        station). At sim speed that made cards blink in and out. Keep a card for a grace period after it was
+        last proposed; drop it at once only when the station no longer needs fuel (risk back to ok).
+        Approving a kept card is safe: approve re-checks against the live world first."""
+        risk = self.store.risks.get((rec.station_id, rec.fuel))
+        if risk is None or risk.level == "ok":
+            return True
+        last_tick, last_s = self.store.rec_last_proposed.get(rec.id, (rec.updated_tick, now_s))
+        if tick < last_tick:  # sim reset
+            return True
+        return tick - last_tick >= REC_GRACE_TICKS and now_s - last_s >= REC_GRACE_S
+
     def _merge_recommendations(self, tick: int, planned: list[RecommendationIn]) -> None:
         """One pending recommendation per (station, fuel): refreshed in place each tick (stable id for
         the operator), expired as soon as the planner no longer needs it."""
@@ -251,9 +301,20 @@ class Engine:
                 rec = Recommendation(id=store.next_id("rec"), tick=tick, updated_tick=tick, **fields)
                 store.recommendations[rec.id] = rec
                 store.publish("recommendation.created", {"id": rec.id})
+        now_s = time.monotonic()
+        for key in keep:
+            if key in pending:
+                store.rec_last_proposed[pending[key].id] = (tick, now_s)
+        for rec in store.recommendations.values():
+            if rec.status == "pending" and (rec.station_id, rec.fuel) in keep:
+                store.rec_last_proposed.setdefault(rec.id, (tick, now_s))
         for key, rec in pending.items():
-            if key not in keep:
+            if key not in keep and self._should_expire(rec, tick, now_s):
                 rec.status = "expired"
+                store.rec_last_proposed.pop(rec.id, None)
+        if len(store.rec_last_proposed) > 1000:  # approved/rejected ones never come back
+            live = {r.id for r in store.recommendations.values() if r.status == "pending"}
+            store.rec_last_proposed = {i: v for i, v in store.rec_last_proposed.items() if i in live}
         if len(store.recommendations) > 500:
             for rid in sorted(store.recommendations)[:100]:
                 if store.recommendations[rid].status != "pending":

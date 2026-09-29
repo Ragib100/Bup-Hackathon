@@ -160,8 +160,9 @@ class Snapshot(SimModel):
         return next((r.demand_factor for r in self.regions if r.id == region_id), 1.0)
 
     def arrival_tick(self, a: Allocation) -> int:
-        """Expected arrival; PENDING allocations have no departure yet, so estimate it."""
+        """Arrival tick as the sim labels it (departure + transit). PENDING has none yet: it departs on the
+        tick it was created (sim-probes.md A), so estimate created + transit. Fuel lands after that tick's row."""
         if a.expected_arrival_tick is not None:
             return a.expected_arrival_tick
         route = self.route(a.route_id)
-        return max(a.created_tick, self.tick) + 1 + (route.transit_ticks if route else 2)
+        return max(a.created_tick, self.tick) + (route.transit_ticks if route else 2)
