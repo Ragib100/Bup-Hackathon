@@ -4,7 +4,7 @@ Start a task: open Claude in the repo folder and type **`I am Ragib. Do RG-01.`*
 Total: 7 tasks · 10 sessions. `[ ]` = todo, `[~]` = in progress, `[x]` = merged to main.
 
 ---
-### RG-01 · Backend skeleton `[ ]`
+### RG-01 · Backend skeleton `[x]`
 Sessions 1 · Wave 1 · Depends: none · Unblocks: RG-02, RG-03, SA-02
 - **Starting point:** skeleton already exists (main.py, config.py, obs/logging.py, Dockerfile, pyproject with ALL deps). Run `uv lock && uv sync`, make `uv run pytest` + ruff pass, fix anything broken.
 - uv project in `backend/` (py3.12): fastapi, uvicorn, pydantic-settings, structlog, httpx; dev: pytest, pytest-asyncio, ruff, mypy (tests mock HTTP with `httpx.MockTransport`, no respx). Commit `uv.lock`: only this task creates it.
@@ -65,3 +65,4 @@ Sessions 1 · Wave 4 · Depends: RG-06
 
 ---
 ## Log (newest last: date · task · what changed · notes for next task)
+2026-09-29 · RG-01 · uv.lock + .python-version (3.12) added; ruff line-length 120; fixed mypy ignores, /api/health typing, reroute test. 12 tests + ruff + mypy green. Live check vs sim: health ok, 5 recs/8 alerts at tick 60, approve → allocation ARRIVED, double approve → 409 NOT_PENDING, check-sim COMPATIBLE · Next: RG-02 hardening; first `uv sync` downloads ~70 pkgs (slow on weak Wi-Fi).

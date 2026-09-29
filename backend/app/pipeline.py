@@ -3,6 +3,7 @@ Woken by SSE tick events, and also runs every `refresh_interval_s` as a polling 
 Never dies: every step has a fallback, and simulator outages switch to degraded mode."""
 
 import asyncio
+import contextlib
 import time
 
 from app.config import settings
@@ -29,10 +30,8 @@ class Engine:
 
     async def run_forever(self) -> None:
         while True:
-            try:
+            with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(self._wake.wait(), timeout=settings.refresh_interval_s)
-            except TimeoutError:
-                pass
             self._wake.clear()
             try:
                 await self.run_once()
@@ -117,7 +116,7 @@ class Engine:
                 for k, v in fields.items():
                     setattr(pending[key], k, v)
             else:
-                rec = Recommendation(id=store.next_id("rec"), tick=tick, **fields)  # type: ignore[arg-type]
+                rec = Recommendation(id=store.next_id("rec"), tick=tick, **fields)
                 store.recommendations[rec.id] = rec
                 store.publish("recommendation.created", {"id": rec.id})
         for key, rec in pending.items():

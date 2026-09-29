@@ -31,8 +31,8 @@ def _err(status: int, code: str, message: str) -> JSONResponse:
 @router.get("/health")
 async def health(request: Request) -> dict[str, Any]:
     s = _ctx(request)
-    store, client, stats = s.store, s.client, s.stats
-    stats_: RequestStats = stats
+    store, client = s.store, s.client
+    stats: RequestStats = s.stats
     try:
         await client.health()
         sim = {"status": "degraded" if store.degraded or client.stale else "ok",
@@ -41,7 +41,7 @@ async def health(request: Request) -> dict[str, Any]:
         sim = {"status": "down", "detail": type(e).__name__}
     age = time.time() - store.snapshot_at if store.snapshot_at else None
     fresh = age is not None and age < 30
-    components = {
+    components: dict[str, dict[str, Any]] = {
         "backend": {"status": "ok"},
         "database": {"status": "ok", "detail": "in-memory (MVP)"},
         "simulator": sim,
@@ -55,7 +55,7 @@ async def health(request: Request) -> dict[str, Any]:
         "ok" if statuses == {"ok"} else "degraded")
     return {
         "status": overall, "components": components,
-        "p95_ms": round(stats_.p95_ms(), 1), "error_rate": round(stats_.error_rate(), 4),
+        "p95_ms": round(stats.p95_ms(), 1), "error_rate": round(stats.error_rate(), 4),
         "sim_tick": store.snapshot.tick if store.snapshot else None,
         "stale": client.stale, "breaker": client.breaker.state,
     }

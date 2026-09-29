@@ -71,7 +71,10 @@ def test_plan_respects_every_simulator_rule(snap: Snapshot) -> None:
 
 
 def test_plan_reroutes_around_disruption(snap: Snapshot) -> None:
-    _starve(snap)
+    mirpur = snap.station("station-mirpur")
+    assert mirpur is not None
+    for f in mirpur.inventory:
+        mirpur.inventory[f] = mirpur.capacity[f] * 0.05
     for rt in snap.routes:
         if rt.id == "route-gazipur-mirpur":
             rt.status = "DISRUPTED"

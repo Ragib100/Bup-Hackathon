@@ -28,7 +28,7 @@ class DecisionService:
                 raise DecisionError(409, "NOT_PENDING", f"Recommendation is {rec.status}")
             key = f"fuelops-r{rec.id}-t{rec.tick}"
             decision = Decision(id=self.store.next_id("decision"), recommendation_id=rec.id, actor=actor,
-                                mode=mode, action="approve", idempotency_key=key)  # type: ignore[arg-type]
+                                mode=mode, action="approve", idempotency_key=key)
             self.store.decisions.appendleft(decision)  # persisted before the POST
             rec.status = "approved"
             body = {

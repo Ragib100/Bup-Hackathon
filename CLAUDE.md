@@ -17,9 +17,9 @@ Team: **Saif, Ragib, Rashed, Arafat**. All are beginners, so explain simply.
 ## Task protocol (member says "I am <Name>. Do <ID>.")
 If the name or ID is missing, ask for it once.
 **Start**
-1. `git checkout main && git pull`. Read ONLY that task's section in `docs/tasks/<NAME>.md` + the last 3 Log lines.
+1. `git pull` (stay on `main`, no feature branches, time is short). Read ONLY that task's section in `docs/tasks/<NAME>.md` + the last 3 Log lines.
 2. Check that every "Depends" task is `[x]` in its owner's file. If one isn't: stop, and say who they are waiting for and which unblocked task they can do instead.
-3. `git checkout -b <name>/<id>` (e.g. `saif/sa-02`). Mark the task `[~]`.
+3. Mark the task `[~]`.
 
 **Work**
 4. Stay inside the member's "Owns" paths. If another area must change, keep it minimal and name it in the handoff.
@@ -28,31 +28,28 @@ If the name or ID is missing, ask for it once.
 
 **Finish**
 7. Mark `[x]`. Append one Log line: `YYYY-MM-DD · ID · what changed · gotchas for next task`.
-8. Commit (conventional message, e.g. `feat(sim): resilient client (RG-02)`). Do not push unless asked.
+8. `git pull --rebase`, then commit on `main` (conventional message, e.g. `feat(sim): resilient client (RG-02)`), then `git push`. If the push fails (auth), tell the user to run `git push`.
 9. End the reply with the handoff below.
 
-## Handoff format (mandatory after every task)
+## Handoff format (mandatory: end of EVERY task, and any reply where the user must act)
+Always finish with a short **⚠️ Action required** block, even if the answer is "nothing".
 ```
 ✅ <ID> done: <one line of what now works>
 
-👉 What YOU need to do (Claude can't do these)
-1. <step>: `<exact command to copy>`
-   You should see: <expected result>
-   If not: <simple fix, or "ask Claude: ...">
-...
-N. Push & merge: `git push -u origin HEAD`, open the PR link, wait for green ✓, click Merge.
-N+1. Tell <teammate>: "<ID> merged, you can start <their ID>". (Only if it unblocks someone.)
+⚠️ Action required
+1. <what to do>: `<exact command>` → you should see: <result>
+2. ...
+(or: "None, all done and pushed.")
 
-⏭️ Your next task: <ID> <title> (or: blocked by <ID>, owner <name>)
+⏭️ Next: <ID> <title> (or: blocked by <ID>, owner <name>)
 ```
-Rules for the handoff:
-- Numbered steps, one action each, copy-paste commands in backticks. Explain any jargon in (brackets) once. Max ~8 steps.
-- List only what truly needs a human: installing with sudo, secrets/API keys in `.env`, accounts or GitHub settings, pushing/merging PRs, checking something in the browser, telling teammates, and anything that failed for you, with its exact error.
-- If nothing is needed beyond push & merge, say so in one line.
+Rules: max ~5 numbered steps, one action each, copy-paste commands, plain words (explain jargon once).
+Only real human-only actions: `git push` when auth fails, sudo installs, secrets/API keys in `.env`, GitHub/account settings,
+checking something in the browser, telling a teammate they're unblocked, and anything that failed (with the exact error).
 
 ## No-conflict file ownership
 - Every file already exists. Owners: see "Owns" at the top of each `docs/tasks/<NAME>.md`. Edit only your own files.
-- Shared files are pre-filled on purpose, so nobody needs to touch them: `backend/pyproject.toml` (all deps), `frontend/package.json` (all deps), `backend/app/main.py` (all routers wired), `infra/docker-compose.yml`. If a change is truly needed, make it in its own tiny PR and tell the group.
+- Shared files are pre-filled on purpose, so nobody needs to touch them: `backend/pyproject.toml` (all deps), `frontend/package.json` (all deps), `backend/app/main.py` (all routers wired), `infra/docker-compose.yml`. If a change is truly needed, make it in its own tiny commit and tell the group.
 - Stubs are marked `TODO <task-id> (<owner>)`.
 - Lockfiles: `backend/uv.lock` is created in RG-01 and `frontend/pnpm-lock.yaml` in AR-01. Nobody else adds deps. On a lockfile merge conflict, take main's version and re-run `uv lock` / `pnpm install`.
 - `docs/CONTRACTS.md` is shared: change it only together with the code on both sides, and say so in the handoff.
@@ -71,7 +68,7 @@ LLM: Claude API `claude-haiku-4-5-20251001`, template fallback always.
 5. Every intelligent part has a fallback (LP→greedy, model→baseline, LLM→template). Fallbacks are counted in metrics.
 6. Security: secrets only in `.env` (never commit; keep `.env.example` updated). Pydantic validates all input. Approve/cancel needs `operator`; chaos needs `admin`. Containers run non-root with pinned image tags.
 7. New dependency → add one line to `docs/DECISIONS.md`.
-8. Never commit to `main` directly. One branch + one PR per task.
+8. Everyone commits straight to `main` (no branches/PRs, time is short). Always `git pull --rebase` before committing and push right after, so conflicts stay tiny. Only touch your own files.
 9. **The judges' simulator must work with our project, not just our local one.** Judges run the published image and may use another seed, scenario, speed, preloaded events, or a start in RUNNING mode.
    - The sim URL comes only from `SIM_BASE_URL` (never hard-coded).
    - Read the world (ids, fuels, routes, capacities) from the API every time. Never hard-code entity ids or quantities in logic. The profile tables in `docs/SIMULATOR.md` are only a forecast prior, with a data-driven fallback.

@@ -49,7 +49,7 @@ class Store:
             if a.key in self.active_alert_keys:
                 self.alerts[self.active_alert_keys[a.key]].message = a.message
                 continue
-            alert = Alert(id=self.next_id("alert"), tick=tick, type=a.type, severity=a.severity,  # type: ignore[arg-type]
+            alert = Alert(id=self.next_id("alert"), tick=tick, type=a.type, severity=a.severity,
                           message=a.message, station_id=a.station_id, depot_id=a.depot_id,
                           route_id=a.route_id, fuel=a.fuel)
             self.alerts[alert.id] = alert

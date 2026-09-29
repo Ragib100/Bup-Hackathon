@@ -18,30 +18,28 @@ Windows users: run everything inside the **WSL Ubuntu** terminal, not PowerShell
 ```bash
 git clone https://github.com/rashed-48/Bup-Hackathon.git
 cd Bup-Hackathon
+git config pull.rebase true   # avoids 'divergent branches' errors
 cp .env.example .env
 ```
 Open `.env` and fill the empty values (ask the team for the shared ones; never send them publicly).
 For random secrets run `openssl rand -hex 32` and paste the result.
 Rashed (repo owner): GitHub → repo → Settings → Collaborators → add Saif, Ragib, and Arafat.
 
-## C. Every task: the 6-step loop
+## C. Every task: the 4-step loop (everyone works on `main`)
 ```bash
-git checkout main && git pull            # 1. get teammates' latest work
+git pull                                 # 1. get teammates' latest work
 claude                                   # 2. open Claude, then type:  I am <Name>. Do <TASK-ID>.
-                                         #    Claude makes a branch, codes, tests, and commits.
-git push -u origin HEAD                  # 3. upload your branch (Claude will remind you)
+                                         #    Claude codes, tests, commits, and pushes.
+git push                                 # 3. only if Claude says the push failed
 ```
-4. Open the link Git prints (or GitHub → "Compare & pull request") → **Create pull request**.
-5. Wait for the green ✓ (CI). If it's red, open Claude and say `CI failed on my PR, fix it`.
-6. Click **Merge pull request** → **Delete branch**. Tell the group: "SA-02 merged".
-
-Next task: type `/clear` in Claude (fresh memory = fewer tokens) and go back to step 1.
+4. Tell the group: "RG-01 pushed". Next task: type `/clear` in Claude (fresh memory = fewer tokens), then go back to step 1.
 
 ## D. Common fixes
 | Problem | Fix |
 |---|---|
 | `permission denied ... docker.sock` | `sudo usermod -aG docker $USER`, then log out and in |
 | `port is already allocated` | `make down`, or stop whatever is using that port |
-| `git pull` says conflict | open Claude: `I have a merge conflict, help me fix it` |
+| push `rejected` / pull says `divergent branches` | someone pushed first: `git pull --rebase` then `git push` (run once: `git config pull.rebase true` so plain `git pull` does this) |
+| `git pull` / push says conflict | open Claude: `I have a merge conflict, help me fix it` |
 | Sim not responding | `make sim-reset` or `make down && make up` |
 | Claude says a task is blocked | the "Depends" task isn't merged yet. Pick your next unblocked task |
