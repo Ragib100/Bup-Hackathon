@@ -87,7 +87,7 @@ export interface Decision {
 /** Error codes from CONTRACTS §1. Sim codes (ROUTE_DISRUPTED, …) arrive in Decision.error_code, not as API errors. */
 export type ErrorCode =
   | "NOT_FOUND" | "NOT_PENDING" | "REC_CHANGED" | "NO_DATA" | "SIM_UNAVAILABLE" | "VALIDATION_ERROR"
-  | "UNAUTHORIZED" | "FORBIDDEN" | "RATE_LIMITED" | "NETWORK_ERROR" | `HTTP_${number}`;
+  | "UNAUTHORIZED" | "FORBIDDEN" | "RATE_LIMITED" | "NETWORK_ERROR" | "CANNOT_CANCEL" | `HTTP_${number}`;
 
 /** Backend SSE event names (CONTRACTS §1). */
 export const STREAM_EVENTS = ["state.updated", "alert.created", "recommendation.created", "decision.updated", "health.changed"] as const;

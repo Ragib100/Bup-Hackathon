@@ -26,7 +26,7 @@ Frontend (Arafat) builds against these shapes using mocks. Backend (Ragib/Saif) 
 
 Errors: `{"error":{"code":"UPPER_SNAKE","message":"..."}}` with the correct HTTP status (401/403/404/409/422/429/503).
 - **Every** error uses this shape, including FastAPI's own: exception handlers in `main.py` map `RequestValidationError` → 422 `VALIDATION_ERROR` and `HTTPException` → its status with code `HTTP_<status>` (FastAPI's default `{"detail":…}` must never reach the UI).
-- Codes the UI must handle: `NOT_FOUND` · `NOT_PENDING` (rec already approved/rejected/expired) · `REC_CHANGED` (approve sent an old `updated_tick`: refetch and show the new version) · `NO_DATA` (no snapshot yet) · `SIM_UNAVAILABLE` · `VALIDATION_ERROR` · `UNAUTHORIZED` · `FORBIDDEN` · `RATE_LIMITED`.
+- Codes the UI must handle: `NOT_FOUND` · `NOT_PENDING` (rec already approved/rejected/expired) · `REC_CHANGED` (approve sent an old `updated_tick`: refetch and show the new version) · `NO_DATA` (no snapshot yet) · `SIM_UNAVAILABLE` · `VALIDATION_ERROR` · `UNAUTHORIZED` · `FORBIDDEN` · `RATE_LIMITED` · `CANNOT_CANCEL` (cancel of a non-PENDING allocation, passed through from the sim).
 - Approve when the **sim** rejects the allocation (409 ROUTE_DISRUPTED etc.) still returns 200 with a `Decision` whose `error_code` holds the sim code and whose recommendation becomes `failed`. Show it; it's not an API error.
 SSE events (payload is small; the UI then re-fetches): `state.updated {tick}` · `alert.created {id}` · `recommendation.created {id}` · `decision.updated {id}` · `health.changed {status}`.
 
