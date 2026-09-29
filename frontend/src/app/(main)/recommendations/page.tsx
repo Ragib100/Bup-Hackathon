@@ -205,9 +205,13 @@ function RecCard({ rec, lookup, canAct = false, compact = false, outcome, onDeci
             <summary className="cursor-pointer text-slate-500 hover:text-slate-800">Alternatives ({rec.alternatives.length})</summary>
             {rec.alternatives.length === 0 ? <p className="mt-1 text-slate-500">No other feasible source.</p> : (
               <ul className="mt-1 space-y-1">
-                {rec.alternatives.map((a) => (
-                  <li key={`${a.depot_id}-${a.route_id}`} className="rounded border border-slate-100 px-2 py-1">
-                    <span className="font-medium">{liters(a.quantity)} from {name(a.depot_id)}</span>
+                {rec.alternatives.map((a, i) => (
+                  <li key={`${a.kind}-${a.route_id ?? i}`} className="rounded border border-slate-100 px-2 py-1">
+                    <span className="font-medium">
+                      {a.kind === "wait" ? "Wait" : a.kind === "defer" ? `${liters(a.quantity)} one tick later`
+                        : `${liters(a.quantity)} from ${a.depot_id ? name(a.depot_id) : "?"}`}
+                    </span>
+                    {a.risk_after != null && <span className="text-slate-500"> · risk after {pct(a.risk_after)}</span>}
                     <span className="text-slate-500"> · {a.note}</span>
                   </li>
                 ))}

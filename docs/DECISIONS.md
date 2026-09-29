@@ -25,3 +25,5 @@ Format: `YYYY-MM-DD | decision | why`. Newest last. One line each.
 2026-09-29 | LLM text cached by (rec id, route, qty/500 L, hours, risk) instead of updated_tick | recs refresh every tick; per-tick keys would call Claude several times a second
 2026-09-29 | Max 4 simulator requests in flight (semaphore in client.py) | the sim's DB pool is 5+10 and keeps serving requests we gave up on; unbounded parallel retries hung it once in testing
 2026-09-29 | /admin calls skip our breaker and retries | the sim's /admin bypasses faults, so "Clear faults" must work while the breaker is open
+2026-09-29 | Gemini (free tier, REST via httpx) as an optional LLM provider next to Claude | team has no paid key; no new dependency; same cache/budget/fallback path; 8 calls/min default to stay under the free quota
+2026-09-29 | Greedy ranks OPEN before CONSTRAINED, home region before cross-region, then transit; 85% refill target; 5% depot reserve | probes (docs/results/sim-probes.md): sim does not limit CONSTRAINED (our 50% cap is caution), dispatch cap counts PENDING only, overflow on arrival is lost

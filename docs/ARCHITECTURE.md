@@ -43,7 +43,7 @@ Greedy fallback: sort station×fuel by hours-to-stockout, ship min(need, caps) f
 
 **Depot status policy** (used by greedy and LP):
 - `OPEN` → full `dispatch_capacity_per_tick`.
-- `CONSTRAINED` → still shippable (sim accepts it), but plan with **50%** of dispatch capacity, rank its routes after routes from OPEN depots, and add `"depot constrained: dispatch capped at 50%"` to the recommendation's constraints. RS-01 checks whether the sim really limits anything; tune the 50% from that.
+- `CONSTRAINED` → still shippable (sim accepts it), but plan with **50%** of dispatch capacity, rank its routes after routes from OPEN depots, and add `"depot constrained: dispatch capped at 50%"` to the recommendation's constraints. Probed (docs/results/sim-probes.md): the sim does **not** limit CONSTRAINED depots, so the 50% is our own caution, kept because the status signals reduced capacity.
 - Any other status (the sim has a `DEPOT_CLOSED` code, so more statuses may exist) → not shippable.
 
 ## Resilience matrix

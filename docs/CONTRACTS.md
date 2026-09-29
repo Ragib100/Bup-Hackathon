@@ -86,10 +86,14 @@ type Recommendation = {
   impact: { risk_before: number; risk_after: number;
             hours_before: number | null; hours_after: number | null };
   confidence: number;                              // 0..1, < 0.6 means needs human review
-  alternatives: { depot_id: string; route_id: string; quantity: number; note: string }[];
+  alternatives: Alternative[]; // always 2 (RS-04)
   engine: "lp" | "greedy";
   explanation: string; explanation_source: "llm" | "template";
 };
+type Alternative = { kind: "route" | "partial" | "defer" | "wait"; // route/partial are submittable (depot_id+route_id set);
+  depot_id?: string; route_id?: string; quantity: number; note: string; // defer = same shipment next tick; wait = none
+  risk_after: number | null; hours_after: number | null };
+
 type Decision = {
   id: number; recommendation_id: number | null; created_at: string;
   actor: string; mode: "manual" | "auto"; action: "approve" | "reject" | "cancel";
