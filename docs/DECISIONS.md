@@ -20,3 +20,6 @@ Format: `YYYY-MM-DD | decision | why`. Newest last. One line each.
 2026-09-29 | Backend image = python:3.12-slim + copied uv binary (0.12.20) | same uv as uv.lock, one base image to download; venv/code split layers keep rebuilds small
 2026-09-29 | In-house sliding-window rate limiter instead of slowapi | works as a FastAPI dependency, keys on (IP, username) for login, contract error shape; slowapi stays unused
 2026-09-29 | AUTH_READS flag (default false) | writes are always protected; reads need login only once the login page exists, so the UI keeps working meanwhile
+2026-09-29 | node-exporter (host) + backend process metrics, no cAdvisor | covers CPU/memory for the brief with one small image; cAdvisor needs privileged mounts
+2026-09-29 | Grafana dashboards generated from infra/grafana/make_dashboards.py | one place to edit 44 panels; JSON committed for provisioning
+2026-09-29 | LLM text cached by (rec id, route, qty/500 L, hours, risk) instead of updated_tick | recs refresh every tick; per-tick keys would call Claude several times a second

@@ -12,7 +12,7 @@ make up     # builds + starts everything (first time is slow: downloads images)
 |---|---|
 | Operator app | http://localhost:3000 |
 | Backend API docs | http://localhost:8080/docs |
-| Grafana | http://localhost:3001 |
+| Grafana (user `admin`, password = `GRAFANA_ADMIN_PASSWORD` in `.env`) | http://localhost:3001 |
 | Simulator | http://localhost:8000/docs |
 
 ## Docs

@@ -33,7 +33,13 @@ class Settings(BaseSettings):
     jwt_ttl_hours: int = 8
     admin_password: str = ""
     cookie_secure: bool = False  # set true when served over HTTPS
-    auth_reads: bool = False  # true → every GET needs a login (turn on once the login page ships, AR-07)
+    auth_reads: bool = False
+
+    # GenAI explanations (SA-05). Empty key → template texts only (counted as llm fallbacks).
+    anthropic_api_key: str = ""
+    llm_model: str = "claude-haiku-4-5"
+    llm_timeout_s: float = 5.0
+    llm_max_per_minute: int = 20  # true → every GET needs a login (turn on once the login page ships, AR-07)
 
     @property
     def database_url(self) -> str:

@@ -68,7 +68,20 @@ services:
   prometheus:
     image: prom/prometheus:v2.55.1
     restart: unless-stopped
-    volumes: ["./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro", "promdata:/prometheus"]
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - promdata:/prometheus
+    networks: [internal]
+
+  node-exporter:  # host CPU / memory / disk for the "system" observability layer
+    image: prom/node-exporter:v1.8.2
+    restart: unless-stopped
+    command: ["--path.procfs=/host/proc", "--path.sysfs=/host/sys", "--path.rootfs=/rootfs",
+              "--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+)($$|/)"]
+    volumes: ["/proc:/host/proc:ro", "/sys:/host/sys:ro", "/:/rootfs:ro,rslave"]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
     networks: [internal]
 
   grafana:
@@ -81,6 +94,10 @@ services:
     volumes: ["./grafana/provisioning:/etc/grafana/provisioning:ro", "grafanadata:/var/lib/grafana"]
     ports: ["3001:3000"]
     depends_on: [prometheus]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      retries: 5
     networks: [internal, public]
 
 networks:

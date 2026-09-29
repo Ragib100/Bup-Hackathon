@@ -10,6 +10,7 @@ from typing import Any
 from app.intel.detect import AlertIn
 from app.intel.forecast import Forecast
 from app.intel.risk import Risk
+from app.obs import metrics
 from app.schemas import Alert, Decision, IncidentSummary, Recommendation, now
 from app.sim.models import Snapshot
 
@@ -50,6 +51,7 @@ class Store:
                       message=a.message, station_id=a.station_id, depot_id=a.depot_id,
                       route_id=a.route_id, fuel=a.fuel)
         self.alerts[alert.id] = alert
+        metrics.record_alert(alert.type, alert.severity)
         self.active_alert_keys[a.key] = alert.id
         return alert
 
@@ -102,6 +104,7 @@ class Store:
 
     def record_fallback(self, component: str) -> None:
         self.fallbacks[component] = self.fallbacks.get(component, 0) + 1
+        metrics.record_fallback(component)
 
     # --- pub/sub to UI -----------------------------------------------------------------
     def subscribe(self) -> asyncio.Queue[str]:

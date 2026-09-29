@@ -62,7 +62,7 @@ Greedy fallback: sort station×fuel by hours-to-stockout, ship min(need, caps) f
 | Approve on a changed rec | `updated_tick` mismatch or re-check fails | 409 `REC_CHANGED` / mark `failed`, UI shows the new version |
 
 ## Metrics (Prometheus names)
-`http_*` (instrumentator) · `sim_requests_total{endpoint,code}` · `sim_latency_seconds` · `sim_breaker_state` · `sim_stale` · `forecast_mae` · `recommendation_confidence` · `alerts_total{type}` · `decisions_total{mode,result}` · `fallback_activations_total{component}` · `service_level` · `unmet_demand_liters`.
+`http_*` (instrumentator) · `sim_requests_total{endpoint,code}` · `sim_latency_seconds` · `sim_breaker_state` · `sim_stale` · `forecast_mae` · `recommendation_confidence` · `alerts_total{type}` · `decisions_total{mode,result}` · `fallback_activations_total{component}` · `service_level` · `unmet_demand_liters` · plus `forecast_mape`, `degraded_mode`, `database_up`, `sim_stream_connected`, `pipeline_duration_seconds`, `llm_requests_total`. Dashboards: `infra/grafana/make_dashboards.py`; alert rules: `infra/prometheus/alerts.yml`.
 
 ## Security
 - Secrets in `.env` only, loaded via pydantic-settings. `.env` is gitignored.

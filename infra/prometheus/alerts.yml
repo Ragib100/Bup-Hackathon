@@ -1,0 +1,35 @@
+# Shown in Grafana (Alerts panel on the App dashboard) and at Prometheus /alerts.
+groups:
+  - name: fuelops
+    rules:
+      - alert: BackendDown
+        expr: up{job="backend"} == 0
+        for: 30s
+        labels: { severity: critical }
+        annotations: { summary: "Backend is not answering /metrics" }
+      - alert: SimulatorBreakerOpen
+        expr: sim_breaker_state == 2
+        for: 15s
+        labels: { severity: critical }
+        annotations: { summary: "Circuit breaker open: simulator unreachable, serving last known state" }
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[1m]))
+            / clamp_min(sum(rate(http_requests_total[1m])), 1e-9) > 0.05
+        for: 1m
+        labels: { severity: warning }
+        annotations: { summary: "More than 5% of API requests fail (5xx)" }
+      - alert: DegradedMode
+        expr: degraded_mode == 1
+        for: 30s
+        labels: { severity: warning }
+        annotations: { summary: "Backend in degraded mode (simulator down)" }
+      - alert: FallbacksFiring
+        expr: sum(increase(fallback_activations_total[5m])) > 20
+        labels: { severity: warning }
+        annotations: { summary: "Intelligence fallbacks used more than 20 times in 5 minutes" }
+      - alert: ServiceLevelLow
+        expr: service_level < 0.95
+        for: 1m
+        labels: { severity: warning }
+        annotations: { summary: "Service level below 95% (unmet demand)" }

@@ -15,6 +15,7 @@ from app.api.users import Users
 from app.chaos.routes import router as chaos_router
 from app.config import settings
 from app.decisions.service import DecisionService
+from app.intel.explain import LLMExplainer, configure
 from app.obs.logging import log, setup_logging
 from app.obs.metrics import setup_metrics
 from app.obs.requests import RequestStats
@@ -34,6 +35,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if settings.db_enabled:
         repo = Repo(settings.database_url, settings.db_timeout_s, settings.snapshot_keep)
         await repo.restore(store)  # DB down → logs a warning, backend continues in-memory
+    configure(LLMExplainer(settings.anthropic_api_key, settings.llm_model, settings.llm_timeout_s,
+                           settings.llm_max_per_minute, on_fallback=store.record_fallback))
     users = Users(repo)
     await users.load()
     await users.seed_admin()
@@ -46,7 +49,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.decisions, app.state.listener = decisions, listener
     tasks = [asyncio.create_task(engine.run_forever()), asyncio.create_task(listener.run_forever())]
     log.info("startup", sim_base_url=settings.sim_base_url, mode=settings.decision_mode,
-             database="enabled" if repo else "disabled (no POSTGRES_PASSWORD)")
+             database="enabled" if repo else "disabled (no POSTGRES_PASSWORD)",
+             llm=settings.llm_model if settings.anthropic_api_key else "disabled (no ANTHROPIC_API_KEY): templates")
     engine.wake()
     yield
     for t in tasks:
