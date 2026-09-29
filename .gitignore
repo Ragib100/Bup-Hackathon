@@ -35,3 +35,6 @@ loadtest/out/
 
 # large scanned originals (condensed into docs/)
 main docs/
+
+# backups (may contain secrets)
+*.bak

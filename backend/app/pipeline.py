@@ -15,10 +15,11 @@ from collections.abc import Callable
 from app.config import settings
 from app.decisions.service import DecisionService
 from app.intel.detect import AlertIn, detect
-from app.intel.explain import explain, summarize_incident
+from app.intel.explain import explain, get_explainer, summarize_incident
 from app.intel.forecast import Forecast, forecast
 from app.intel.greedy import RecommendationIn, plan
 from app.intel.risk import Risk, assess_risk
+from app.obs import metrics
 from app.obs.logging import log
 from app.schemas import IncidentSummary, Recommendation
 from app.sim.client import SimClient, SimError, SimInvalidResponse
@@ -78,6 +79,11 @@ class Engine:
         started = time.perf_counter()
         self._last_full = time.monotonic()
         tick_now = store.snapshot.tick if store.snapshot else 0
+        if self.client.breaker.state == "open" and store.degraded:
+            # Breaker open: every call would be rejected locally anyway. Don't spin through 10 rejections
+            # per SSE tick; wait for half-open, when run_once probes the simulator again.
+            await self._save()
+            return
         try:
             snap = await self.client.snapshot()
         except SimInvalidResponse as e:
@@ -115,6 +121,7 @@ class Engine:
         self.decisions.track()
 
         fcs, risks = self._intel(snap)
+        metrics.observe_forecast(snap, fcs)
         created = store.sync_alerts(snap.tick, detect(snap, risks, fcs, store.first_seen_supply))
         for a in created:
             log.info("alert", type=a.type, severity=a.severity, message=a.message)
@@ -127,8 +134,16 @@ class Engine:
             store.record_fallback("planner")
             planned = []
         self._merge_recommendations(snap.tick, planned)
+        llm = get_explainer()
+        if llm is not None:  # LLM texts arrive in the background; the template stays until then
+            llm.apply(list(store.recommendations.values()), snap,
+                      on_update=lambda rec: store.publish("state.updated", {"tick": store.snapshot.tick
+                                                                              if store.snapshot else 0}))
 
         store.last_pipeline_ms = (time.perf_counter() - started) * 1000
+        for rec in store.recommendations.values():
+            if rec.status == "pending" and rec.updated_tick == snap.tick:
+                metrics.REC_CONFIDENCE.observe(rec.confidence)
         self.runs += 1
         new_tick = prev is None or snap.tick != prev.tick
         (log.info if new_tick else log.debug)(
@@ -185,6 +200,9 @@ class Engine:
                                          text=text, source=source)
 
     async def _save(self) -> None:
+        ms = self.store.last_pipeline_ms
+        metrics.observe_tick(self.store, self.client, self.repo, self.stream_connected(),
+                             ms / 1000 if ms is not None else None)
         self._refresh_incident()
         if self.repo is not None:
             await self.repo.flush(self.store)

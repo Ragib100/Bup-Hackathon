@@ -16,6 +16,7 @@ import httpx
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from app.obs.logging import log
+from app.obs.metrics import record_sim_request
 from app.sim.models import (
     Allocation,
     DemandRow,
@@ -128,14 +129,19 @@ class SimClient:
     async def _request(self, method: str, path: str, **kw: Any) -> Any:
         """One logical call = up to `retries` retries on 503/timeout/connection errors only."""
         if not self.breaker.allow():
+            record_sim_request(path, "circuit_open", 0.0)
             raise SimUnavailable("circuit open")
         err: SimError = SimUnavailable("no attempt")
         for attempt in range(self.retries + 1):
+            started = time.perf_counter()
             try:
                 r = await self._http.request(method, path, **kw)
             except httpx.TransportError as e:  # includes timeouts
+                record_sim_request(path, "timeout" if isinstance(e, httpx.TimeoutException) else "conn_error",
+                                   time.perf_counter() - started)
                 err = SimUnavailable(f"{type(e).__name__}: {e}")
             else:
+                record_sim_request(path, str(r.status_code), time.perf_counter() - started)
                 if r.status_code == 503:
                     err = SimUnavailable(" ".join(_parse_error(r)))
                 elif r.status_code >= 400:

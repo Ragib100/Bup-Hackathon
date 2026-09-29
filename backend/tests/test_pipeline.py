@@ -87,3 +87,22 @@ async def test_pipeline_survives_intel_crash(monkeypatch: Any) -> None:
     engine, store, _ = make()
     await engine.run_once()
     assert store.snapshot is not None and store.fallbacks["forecast"] == 1 and store.fallbacks["planner"] == 1
+
+
+async def test_open_breaker_skips_snapshot_attempts() -> None:
+    engine, store, client = make()
+    await engine.run_once()
+    client.next = SimUnavailable("down")
+    await engine.run_once()  # → degraded
+    calls = {"n": 0}
+    real = client.snapshot
+
+    async def counting() -> Snapshot:
+        calls["n"] += 1
+        return await real()
+
+    client.snapshot = counting  # type: ignore[method-assign]
+    client.breaker.state = "open"  # type: ignore[misc]
+    for _ in range(5):
+        await engine.run_once()
+    assert calls["n"] == 0 and store.degraded

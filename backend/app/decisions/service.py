@@ -3,6 +3,7 @@
 import asyncio
 
 from app.obs.logging import log
+from app.obs.metrics import record_decision
 from app.schemas import Decision
 from app.sim.client import SimClient, SimDomainError, SimUnavailable
 from app.state.store import Store
@@ -47,6 +48,7 @@ class DecisionService:
             else:
                 decision.allocation_id, decision.allocation_status = alloc.id, alloc.status
                 rec.status = "submitted"
+            record_decision(mode, "approve", decision.error_code or "ok")
             log.info("decision", action="approve", rec_id=rec.id, mode=mode, actor=actor,
                      allocation_id=decision.allocation_id, error=decision.error_code)
             self.store.audit(actor, "allocation.approve", "recommendation", str(rec.id), {
@@ -64,6 +66,7 @@ class DecisionService:
         decision = Decision(id=self.store.next_id("decision"), recommendation_id=rec.id, actor=actor,
                             mode="manual", action="reject", note=reason or None)
         self.store.decisions.appendleft(decision)
+        record_decision("manual", "reject", "ok")
         log.info("decision", action="reject", rec_id=rec.id, actor=actor)
         self.store.audit(actor, "recommendation.reject", "recommendation", str(rec.id), {"reason": reason})
         self.store.publish("decision.updated", {"id": decision.id})
@@ -79,6 +82,7 @@ class DecisionService:
             raise DecisionError(e.status, e.code, e.message) from e
         except SimUnavailable as e:
             raise DecisionError(503, "SIM_UNAVAILABLE", str(e)) from e
+        record_decision("manual", "cancel", "ok")
         self.store.decisions.appendleft(decision)
         self.store.audit(actor, "allocation.cancel", "allocation", str(allocation_id),
                          {"status": decision.allocation_status})
