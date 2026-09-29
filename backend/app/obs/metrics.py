@@ -106,7 +106,7 @@ def observe_forecast(snap: "Snapshot", fcs: "dict[tuple[str, str], Forecast]") -
         _predictions.clear()
     for (sid, fuel), fc in fcs.items():
         if fc.mean:
-            _predictions[(sid, fuel, snap.tick + 1)] = fc.mean[0]
+            _predictions[(sid, fuel, snap.tick)] = fc.mean[0]  # mean[0] is demand row T (RS-02)
 
 
 def observe_tick(store: Any, client: Any, repo: Any, stream_connected: bool, seconds: float | None) -> None:

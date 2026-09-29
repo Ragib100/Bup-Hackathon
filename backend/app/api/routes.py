@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from app.api.deps import Admin, Operator, rate_limit, reader
 from app.decisions.service import DecisionError
 from app.intel.explain import summarize_incident
+from app.intel.forecast import VERSION as FORECAST_VERSION
 from app.obs.requests import RequestStats
 from app.schemas import Alert, Decision, IncidentSummary, ModeBody, Recommendation, RejectBody
 from app.sim.client import SimError
@@ -111,13 +112,14 @@ async def station_forecast(request: Request, station_id: str, fuel: str = Query(
         rows = [r for r in snap.demand_history if r.station_id == station_id]
     history = sorted(({"tick": r.tick, "demand": r.demand_liters, "served": r.served_liters,
                        "unmet": r.unmet_liters} for r in rows if r.fuel_type == fuel), key=lambda x: x["tick"])
-    ticks = range(snap.tick + 1, snap.tick + 1 + len(fc.mean))
+    # fc.mean[k] is demand row T+k; risk.projected[k] is the inventory at tick T+k+1, after that row.
+    rows_ahead = range(snap.tick, snap.tick + len(fc.mean))
     return {
         "station_id": station_id, "fuel": fuel, "history": history,
         "forecast": [{"tick": t, "mean": m, "lo": max(m - 1.28 * sd, 0), "hi": m + 1.28 * sd}
-                     for t, m, sd in zip(ticks, fc.mean, fc.std, strict=True)],
-        "projection": [{"tick": t, "inventory": v} for t, v in zip(ticks, risk.projected, strict=True)],
-        "model": {"source": "baseline" if fc.source != "profile" else "model", "version": "profile-calib-0.1",
+                     for t, m, sd in zip(rows_ahead, fc.mean, fc.std, strict=True)],
+        "projection": [{"tick": t + 1, "inventory": v} for t, v in zip(rows_ahead, risk.projected, strict=True)],
+        "model": {"source": "model" if fc.source == "model" else "baseline", "version": FORECAST_VERSION,
                   "mae": None},
         "risk": {k: v for k, v in asdict(risk).items() if k != "projected"},
     }
