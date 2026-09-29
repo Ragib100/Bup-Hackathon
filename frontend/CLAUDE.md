@@ -1,7 +1,8 @@
 # frontend/
 
 Next.js 16 App Router + React 19 + TypeScript (strict) + TanStack Query + Tailwind + Recharts + ESLint. pnpm.
-`pnpm dev` = mock backend (`src/mocks`, `.env.development`; `NEXT_PUBLIC_MOCK_ROLE` sets the role) · `pnpm dev:live` = real backend on :8080 · `pnpm lint && pnpm build` before every commit.
+`pnpm dev` = real backend on :8080 (`make dev-backend` first) · `pnpm dev:mock` = mock backend (`src/mocks`; `NEXT_PUBLIC_MOCK_ROLE` sets the role) · `pnpm lint && pnpm build` before every commit.
+Auth: every page except /login needs a session (guard in `components/Layout.tsx`); roles via `lib/roles.ts` `hasRole()`.
 Dev server on :5173. Talks only to backend `/api/*` (never to the simulator directly); `next.config.ts` proxies it (`BACKEND_URL`).
 
 ```

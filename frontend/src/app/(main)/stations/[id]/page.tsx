@@ -88,7 +88,7 @@ export default function Station() {
       )}
 
       {fc.data ? <Charts fc={fc.data} now={state.data.tick} current={station.inventory[fuel!] ?? 0} />
-        : <Card><QueryState isLoading={fc.isLoading || fc.isPending} error={fc.error} /></Card>}
+        : <Card><QueryState isLoading={fc.isLoading} error={fc.error} notFound="No forecast for this fuel yet. It appears after the next tick." /></Card>}
 
       <Card title="Related alerts" right={<span className="text-xs text-slate-500">{related.length} active</span>}>
         {alerts.data ? <AlertList alerts={related} name={name} empty="No active alerts for this station." />

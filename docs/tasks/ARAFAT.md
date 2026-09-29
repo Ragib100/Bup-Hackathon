@@ -37,13 +37,13 @@ Sessions 1 · Wave 3 · Depends: AR-01 (build on mocks; real lifecycle data arri
 - Table: time, actor, mode, action, station/fuel/qty, allocation status chip, error code. Row expands to a lifecycle timeline (PENDING → IN_TRANSIT → ARRIVED/FAILED). Cancel button when PENDING (operator).
 - Done when: it renders from mocks, and the cancel button follows the role and status rules.
 
-### AR-06 · Go live: real API + SSE + health `[ ]`
+### AR-06 · Go live: real API + SSE + health `[~]`
 Sessions 1 · Wave 3 · Depends: RG-05
 - Turn mocks off by default. `/api/stream` EventSource invalidates queries (reconnect with backoff). Health page (CONTRACTS `Health`): component table, p95, error rate, breaker, stale.
 - Global banners: amber "Data may be stale", red "Degraded mode: showing last known state".
 - Done when: the UI updates every tick with the real backend, and stopping the sim shows the degraded banner.
 
-### AR-07 · Login, roles, chaos panel `[ ]`
+### AR-07 · Login, roles, chaos panel `[~]`
 Sessions 1 · Wave 4 · Depends: SA-03, SA-06
 - **Backend ready (SA-03):** real login works now (`admin` / `ADMIN_PASSWORD` from `.env`, more users: `make user-add U=name ROLE=operator`). When this task ships, set `AUTH_READS=true` in `.env.example` so every page needs a login.
 - Login page, `Me` context, logout. Route guard. Role-based buttons.
@@ -58,3 +58,5 @@ Sessions 1 · Wave 4 · Depends: SA-03, SA-06
 2026-09-29 · AR-03 · Alerts page (incident summary w/ LLM/TEMPLATE tag hidden when no active alerts, active/resolved switch, type filter) + station page (fuel tabs, demand vs forecast band chart, projected inventory with stockout marker, facts, related alerts); shared components/AlertList.tsx, SourceTag in ui.tsx; fuelsOf/title/regionName/compact moved to lib/format.ts · useStationForecast now takes fuel|undefined (enabled guard); Recharts colors must be hex, not CSS vars
 2026-09-29 · AR-04 · Recommendations page: pending/history tabs, cards (brief headline facts, risk before→after, confidence bar + NEEDS REVIEW <0.6, why + LLM/TEMPLATE tag, signals, constraints, expandable alternatives, LP/GREEDY tag); approve/reject via components/ConfirmDialog.tsx (reject needs reason); buttons disabled while pending; REC_CHANGED/NOT_PENDING shown on card; decided cards stay with outcome banner (sim error_code shown) · useWrite now returns typed results; buttons hidden unless role operator/admin
 2026-09-29 · AR-05 · Decisions page: audit table (time, actor, mode, action, station·fuel·qty, allocation chip, error), row expands to lifecycle timeline PENDING→IN_TRANSIT→ARRIVED/FAILED/CANCELLED + audit fields; Cancel (operator/admin, PENDING only) with confirm + CANNOT_CANCEL message · station/fuel/qty come from in_transit allocation or the linked recommendation (Decision has no such fields); CANNOT_CANCEL added to CONTRACTS error list + types.ts
+2026-09-29 · AR-06 · `pnpm dev` = real backend, `pnpm dev:mock` = mocks; SSE /api/stream refetch throttled to 1/s, reconnect backoff 1→30s, live/reconnecting badge; banners (backend unreachable, degraded + sim detail, stale); Health page (overall, p95, error rate, tick, breaker, stale, 5-component table); NO_DATA/404 shown as "waiting" not errors · NOT yet verified against the real backend (degraded banner when sim stops) → finish that, then mark [x]
+2026-09-29 · AR-07 · login page (safe ?next= redirect, 401/429/network messages), route guard in Layout + global 401 → re-check /auth/me, logout, lib/roles.ts hasRole (nav hides Chaos for non-admins), Chaos page (mode toggle w/ confirm, 5 demo-script buttons from PLAN.md picking ids from the live world, custom event + fault forms, clear faults, activity log); .env.example AUTH_READS=true · blocked: /api/chaos/* needs SA-06 (Saif); buttons show "chaos API not available (SA-06)" until then

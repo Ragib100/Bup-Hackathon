@@ -1,4 +1,5 @@
 // Small presentational building blocks shared by pages. No data fetching here.
+import { ApiError } from "../api/client";
 import { levelColor, liters, pct } from "../lib/format";
 import type { Level } from "../lib/types";
 
@@ -77,9 +78,14 @@ export function SourceTag({ source }: { source: "llm" | "template" }) {
   );
 }
 
-/** Loading / error placeholder so every page shows *something* while data is missing. */
-export function QueryState({ isLoading, error }: { isLoading: boolean; error: unknown }) {
+/** Loading / error placeholder so every page shows *something* while data is missing.
+ *  NO_DATA (backend just started, no simulator snapshot yet) is a normal wait, not an error. */
+export function QueryState({ isLoading, error, notFound }: { isLoading: boolean; error: unknown; notFound?: string }) {
   if (isLoading) return <p className="text-sm text-slate-500">Loading…</p>;
+  if (error instanceof ApiError && error.code === "NO_DATA") {
+    return <p className="text-sm text-slate-500">Waiting for the first simulator snapshot… (is the simulator running? try <code>make sim-run</code>)</p>;
+  }
+  if (notFound && error instanceof ApiError && error.status === 404) return <p className="text-sm text-slate-500">{notFound}</p>;
   if (error) {
     return (
       <p className="rounded border border-critical/30 bg-critical/10 p-3 text-sm text-critical">

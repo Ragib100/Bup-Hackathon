@@ -7,6 +7,7 @@ import { useAppState, useApprove, useMe, useRecommendations, useReject } from ".
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import { Card, QueryState, SourceTag, StatusBadge } from "../../../components/ui";
 import { hours, liters, pct, title } from "../../../lib/format";
+import { hasRole } from "../../../lib/roles";
 import type { Decision, Recommendation, State } from "../../../lib/types";
 
 /** Below this confidence the card is flagged for extra human review (BRIEF: low confidence → human review). */
@@ -22,7 +23,7 @@ export default function Recommendations() {
   const all = useRecommendations("all");
   const state = useAppState();
   const me = useMe();
-  const canAct = me.data?.role === "operator" || me.data?.role === "admin";
+  const canAct = hasRole(me.data, "operator");
 
   const names = new Map<string, string>([...(state.data?.depots ?? []), ...(state.data?.stations ?? [])].map((e) => [e.id, e.name]));
   const lookup: Lookup = { name: (id) => names.get(id) ?? id, state: state.data };

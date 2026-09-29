@@ -7,6 +7,7 @@ import { useAppState, useCancelAllocation, useDecisions, useMe, useRecommendatio
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import { Card, QueryState, StatusBadge } from "../../../components/ui";
 import { liters, title } from "../../../lib/format";
+import { hasRole } from "../../../lib/roles";
 import type { Decision, Recommendation, SimAllocation } from "../../../lib/types";
 
 type What = { station_id: string; fuel: string; quantity: number } | null;
@@ -25,7 +26,7 @@ export default function Decisions() {
   const recs = useRecommendations("all");
   const state = useAppState();
   const me = useMe();
-  const canAct = me.data?.role === "operator" || me.data?.role === "admin";
+  const canAct = hasRole(me.data, "operator");
   const [open, setOpen] = useState<number | null>(null);
 
   const names = new Map<string, string>([...(state.data?.depots ?? []), ...(state.data?.stations ?? [])].map((e) => [e.id, e.name]));

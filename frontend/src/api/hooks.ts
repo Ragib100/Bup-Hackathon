@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, USE_MOCKS } from "./client";
 import {
@@ -47,20 +47,60 @@ export const useCancelAllocation = () =>
 export const useSetMode = () =>
   useWrite((mode: Mode) => api<{ mode: Mode }>("/settings/mode", { method: "PUT", body: JSON.stringify({ mode }) }));
 
-/** Backend SSE → refetch. The stream is only a hint; data always comes from REST. Off in mock mode. */
-export function useLiveUpdates() {
+// --- auth (SA-03): the session is an httpOnly cookie, so the UI only ever sees Me ----------------
+export function useLogin() {
   const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { username: string; password: string }) => api<Me>("/auth/login", post(body)),
+    onSuccess: (me) => { qc.clear(); qc.setQueryData(["me"], me); },
+  });
+}
+export function useLogout() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: () => api<Me>("/auth/logout", post()), onSettled: () => qc.clear() });
+}
+
+// --- chaos (admin only; proxies to the simulator's /admin, never used in the decision path) --------
+export type ChaosEvent = { type: string; start_tick: number; duration_ticks: number; parameters: Record<string, unknown> };
+export type ChaosFault = { type: string; duration_seconds: number; parameters: Record<string, unknown> };
+export const useChaosEvent = () => useWrite((e: ChaosEvent) => api<unknown>("/chaos/event", post(e)));
+export const useChaosFault = () => useWrite((f: ChaosFault) => api<unknown>("/chaos/fault", post(f)));
+export const useChaosClear = () => useWrite(() => api<unknown>("/chaos/clear", post()));
+
+// --- live updates ----------------------------------------------------------------------------------
+export type LiveStatus = "live" | "connecting" | "mock";
+const REFRESH_EVERY_MS = 1000; // the sim can tick several times per second; refetch at most once a second
+const BACKOFF_MS = [1000, 2000, 5000, 10000, 30000];
+
+/** Backend SSE → refetch. The stream is only a hint; data always comes from REST (and 5s polling
+ *  keeps working while the stream is down). Reconnects with backoff. Off in mock mode. */
+export function useLiveUpdates(): LiveStatus {
+  const qc = useQueryClient();
+  const [status, setStatus] = useState<LiveStatus>(USE_MOCKS ? "mock" : "connecting");
   useEffect(() => {
     if (USE_MOCKS) return;
     let es: EventSource | null = null;
-    let retry: ReturnType<typeof setTimeout>;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let pending: ReturnType<typeof setTimeout> | undefined;
+    let last = 0;
+    let attempt = 0;
+    const refresh = () => {
+      if (pending) return;
+      const wait = Math.max(0, last + REFRESH_EVERY_MS - Date.now());
+      pending = setTimeout(() => { pending = undefined; last = Date.now(); qc.invalidateQueries(); }, wait);
+    };
     const connect = () => {
       es = new EventSource("/api/stream");
-      const refresh = () => qc.invalidateQueries();
+      es.onopen = () => { attempt = 0; setStatus("live"); refresh(); }; // no replay on reconnect: re-GET everything
       STREAM_EVENTS.forEach((e) => es!.addEventListener(e, refresh));
-      es.onerror = () => { es?.close(); retry = setTimeout(connect, 3000); };
+      es.onerror = () => {
+        es?.close();
+        setStatus("connecting");
+        retry = setTimeout(connect, BACKOFF_MS[Math.min(attempt++, BACKOFF_MS.length - 1)]);
+      };
     };
     connect();
-    return () => { es?.close(); clearTimeout(retry); };
+    return () => { es?.close(); clearTimeout(retry); clearTimeout(pending); };
   }, [qc]);
+  return status;
 }
