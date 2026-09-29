@@ -1,4 +1,4 @@
-# Run from repo root: make up   (= docker compose -f infra/docker-compose.yml up -d --build)
+# Run from repo root: `make env` once, then `make up`.
 # Judges' simulator: make up-app SIM_BASE_URL=<their url>  (skips our simulator).
 name: fuelops
 
@@ -6,9 +6,6 @@ x-app: &app
   restart: unless-stopped
   read_only: true
   security_opt: ["no-new-privileges:true"]
-  env_file:
-    - path: ../.env
-      required: false
 
 services:
   simulator-api:  # same service name as the organizers' compose, so the backend URL matches
@@ -25,12 +22,32 @@ services:
       interval: 10s
       retries: 5
 
+  postgres:
+    image: postgres:17  # major pinned; 17.11 at time of writing
+    restart: unless-stopped
+    env_file:
+      - path: ../.env
+        required: true  # POSTGRES_USER / POSTGRES_PASSWORD / POSTGRES_DB (`make env` creates it)
+    volumes: [pgdata:/var/lib/postgresql/data]
+    ports: ["127.0.0.1:5432:5432"]  # localhost only: for `make dev-backend` + alembic; never public
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      retries: 10
+
   backend:
     <<: *app
     build: ../backend
+    env_file:
+      - path: ../.env  # only the backend + postgres get secrets
+        required: false
     environment:
       SIM_BASE_URL: ${SIM_BASE_URL:-http://simulator-api:8000}
+      POSTGRES_HOST: postgres
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+    depends_on:
+      postgres: { condition: service_healthy }
     tmpfs: [/tmp]
     extra_hosts: ["host.docker.internal:host-gateway"]  # lets SIM_BASE_URL point at a sim on the host
     networks: [internal]
@@ -42,11 +59,31 @@ services:
       backend: { condition: service_healthy }
     tmpfs: [/tmp, /var/cache/nginx, /var/run]
     ports: ["3000:8080"]
+    networks: [internal, public]
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    restart: unless-stopped
+    volumes: ["./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro", "promdata:/prometheus"]
     networks: [internal]
 
-  # --- added by Saif's tasks (keep names stable) -------------------------------------------
-  # postgres (RG-03 needs it; SA-02 adds it): postgres:16-alpine, internal only, volume pgdata
-  # prometheus + grafana (SA-04): ./prometheus/prometheus.yml, ./grafana/provisioning, grafana on :3001
+  grafana:
+    image: grafana/grafana:11.3.1
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes: ["./grafana/provisioning:/etc/grafana/provisioning:ro", "grafanadata:/var/lib/grafana"]
+    ports: ["3001:3000"]
+    depends_on: [prometheus]
+    networks: [internal, public]
 
 networks:
   internal: {}
+  public: {}
+
+volumes:
+  pgdata: {}
+  promdata: {}
+  grafanadata: {}

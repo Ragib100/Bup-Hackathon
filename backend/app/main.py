@@ -16,6 +16,7 @@ from app.obs.requests import RequestStats
 from app.pipeline import Engine
 from app.sim.client import SimClient
 from app.sim.stream import StreamListener
+from app.state.repo import Repo
 from app.state.store import Store
 
 
@@ -24,19 +25,27 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     setup_logging(settings.log_level)
     store = Store()
     client = SimClient(settings.sim_base_url, settings.sim_timeout_s)
+    repo: Repo | None = None
+    if settings.db_enabled:
+        repo = Repo(settings.database_url, settings.db_timeout_s, settings.snapshot_keep)
+        await repo.restore(store)  # DB down → logs a warning, backend continues in-memory
     decisions = DecisionService(store, client)
-    engine = Engine(store, client, decisions)
+    engine = Engine(store, client, decisions, repo)
     listener = StreamListener(settings.sim_base_url, engine.wake)
-    app.state.store, app.state.client, app.state.engine = store, client, engine
+    engine.stream_connected = lambda: listener.connected
+    app.state.store, app.state.client, app.state.engine, app.state.repo = store, client, engine, repo
     app.state.decisions, app.state.listener = decisions, listener
     tasks = [asyncio.create_task(engine.run_forever()), asyncio.create_task(listener.run_forever())]
-    log.info("startup", sim_base_url=settings.sim_base_url, mode=settings.decision_mode)
+    log.info("startup", sim_base_url=settings.sim_base_url, mode=settings.decision_mode,
+             database="enabled" if repo else "disabled (no POSTGRES_PASSWORD)")
     engine.wake()
     yield
     for t in tasks:
         t.cancel()
     await asyncio.gather(*tasks, return_exceptions=True)
     await client.close()
+    if repo is not None:
+        await repo.close()
 
 
 def create_app() -> FastAPI:

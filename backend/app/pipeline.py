@@ -1,10 +1,16 @@
-"""Per-tick loop: snapshot → forecast → risk → detect → plan → explain → publish.
-Woken by SSE tick events, and also runs every `refresh_interval_s` as a polling fallback.
-Never dies: every step has a fallback, and simulator outages switch to degraded mode."""
+"""Per-tick loop: snapshot → forecast → risk → detect → plan → explain → publish → save.
+
+Triggers:
+  * SSE `simulation.tick` wakes the loop immediately (stream connected).
+  * Stream down: poll the cheap GET /v1/instance every 2s and run only when the tick changed.
+  * Always: a full refresh at least every `refresh_interval_s` (catches changes while PAUSED).
+Never dies: every step has a fallback; simulator outages switch to degraded mode (last-known-good).
+"""
 
 import asyncio
 import contextlib
 import time
+from collections.abc import Callable
 
 from app.config import settings
 from app.decisions.service import DecisionService
@@ -12,79 +18,102 @@ from app.intel.detect import AlertIn, detect
 from app.intel.explain import explain
 from app.intel.forecast import Forecast, forecast
 from app.intel.greedy import RecommendationIn, plan
-from app.intel.risk import assess_risk
+from app.intel.risk import Risk, assess_risk
 from app.obs.logging import log
 from app.schemas import Recommendation
 from app.sim.client import SimClient, SimError, SimInvalidResponse
+from app.sim.models import Snapshot
+from app.state.repo import Repo
 from app.state.store import Store
+
+POLL_INTERVAL_S = 2.0
+LIVE_REFRESH_S = 10.0  # with SSE up, ticks wake us; this only catches changes while PAUSED
+SYS_DEGRADED, SYS_INVALID = "sys:sim_degraded", "sys:sim_invalid_response"
 
 
 class Engine:
-    def __init__(self, store: Store, client: SimClient, decisions: DecisionService) -> None:
-        self.store, self.client, self.decisions = store, client, decisions
+    def __init__(
+        self, store: Store, client: SimClient, decisions: DecisionService,
+        repo: Repo | None = None, stream_connected: Callable[[], bool] = lambda: False,
+    ) -> None:
+        self.store, self.client, self.decisions, self.repo = store, client, decisions, repo
+        self.stream_connected = stream_connected
         self.mode = settings.decision_mode
+        self.runs = 0
         self._wake = asyncio.Event()
+        self._last_full = 0.0
 
     def wake(self) -> None:
         self._wake.set()
 
     async def run_forever(self) -> None:
         while True:
+            live = self.stream_connected()
+            timeout = LIVE_REFRESH_S if live else POLL_INTERVAL_S
+            woke = False
             with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(self._wake.wait(), timeout=settings.refresh_interval_s)
+                await asyncio.wait_for(self._wake.wait(), timeout=timeout)
+                woke = True
             self._wake.clear()
             try:
-                await self.run_once()
+                if woke or live or await self._should_poll_run():
+                    await self.run_once()
             except Exception:  # noqa: BLE001 - the loop must survive anything
                 log.exception("pipeline_crash")
                 self.store.record_fallback("pipeline")
 
+    async def _should_poll_run(self) -> bool:
+        """Polling fallback: cheap tick check instead of 10 requests every 2s."""
+        store = self.store
+        if store.degraded or store.snapshot is None or time.monotonic() - self._last_full > settings.refresh_interval_s:
+            return True
+        try:
+            return (await self.client.instance()).tick != store.snapshot.tick
+        except SimError:
+            return True  # let run_once handle degraded mode
+
     async def run_once(self) -> None:
         store = self.store
         started = time.perf_counter()
+        self._last_full = time.monotonic()
+        tick_now = store.snapshot.tick if store.snapshot else 0
         try:
             snap = await self.client.snapshot()
         except SimInvalidResponse as e:
-            # sim answered but with garbage: keep last good snapshot, alert, don't flip to degraded
+            # sim answered, but with garbage: keep last good snapshot, alert, don't flip to degraded
             log.warning("sim_invalid_response", error=str(e))
             store.record_fallback("sim_invalid_response")
-            store.sync_alerts(store.snapshot.tick if store.snapshot else 0, [
-                AlertIn("sim_invalid_response", "sim_invalid_response", "warning",
-                        f"Simulator returned an invalid response, keeping last known state ({e})"),
-            ])
+            store.set_system_alert(SYS_INVALID, AlertIn(
+                "", "sim_invalid_response", "warning",
+                f"Simulator returned an invalid response, keeping last known state ({e})"), tick_now)
+            await self._save()
             return
         except SimError as e:
             if not store.degraded:
                 log.warning("degraded_mode_on", reason=str(e))
+                store.audit("system", "degraded_mode_on", detail={"reason": str(e)})
                 store.publish("health.changed", {"status": "degraded"})
             store.degraded_reason = str(e)
-            store.sync_alerts(store.snapshot.tick if store.snapshot else 0, [
-                AlertIn("sim_degraded", "sim_degraded", "critical",
-                        f"Simulator unreachable, showing last known state ({e})"),
-            ])
+            store.set_system_alert(SYS_DEGRADED, AlertIn(
+                "", "sim_degraded", "critical", f"Simulator unreachable, showing last known state ({e})"), tick_now)
+            await self._save()
             return
+
         prev = store.snapshot
         if store.degraded:
-            log.info("degraded_mode_off")
+            log.info("degraded_mode_off", down_reason=store.degraded_reason)
+            store.audit("system", "degraded_mode_off")
             store.publish("health.changed", {"status": "ok"})
+        store.set_system_alert(SYS_DEGRADED, None)
+        store.set_system_alert(SYS_INVALID, None)
         if prev is not None and snap.tick < prev.tick:
             log.info("sim_reset_detected", old_tick=prev.tick, new_tick=snap.tick)
+            store.audit("system", "sim_reset_detected", detail={"old_tick": prev.tick, "new_tick": snap.tick})
             store.reset_for_new_run()
         store.set_snapshot(snap)
         self.decisions.track()
 
-        horizon = settings.forecast_horizon_ticks
-        try:
-            fcs = forecast(snap, horizon)
-        except Exception:  # noqa: BLE001
-            log.exception("fallback", component="forecast")
-            store.record_fallback("forecast")
-            fcs = {(s.id, f): Forecast([0.0] * horizon, [0.0] * horizon, "none")
-                   for s in snap.stations for f in s.capacity}
-        risks = assess_risk(snap, fcs)
-        store.forecasts = fcs
-        store.risks = {(r.station_id, r.fuel): r for r in risks}
-
+        fcs, risks = self._intel(snap)
         created = store.sync_alerts(snap.tick, detect(snap, risks, fcs, store.first_seen_supply))
         for a in created:
             log.info("alert", type=a.type, severity=a.severity, message=a.message)
@@ -99,12 +128,42 @@ class Engine:
         self._merge_recommendations(snap.tick, planned)
 
         store.last_pipeline_ms = (time.perf_counter() - started) * 1000
+        self.runs += 1
+        new_tick = prev is None or snap.tick != prev.tick
+        (log.info if new_tick else log.debug)(
+            "pipeline_run", tick=snap.tick, ms=round(store.last_pipeline_ms, 1), stale=snap.stale,
+            pending=sum(r.status == "pending" for r in store.recommendations.values()),
+            alerts=len(store.active_alert_keys))
         store.publish("state.updated", {"tick": snap.tick})
 
         if self.mode == "auto" and not snap.stale and self.client.breaker.state == "closed":
             for rec in list(store.recommendations.values()):
                 if rec.status == "pending" and rec.confidence >= settings.auto_confidence_min:
                     await self.decisions.approve(rec.id, actor="auto", mode="auto")
+        await self._save()
+
+    def _intel(self, snap: Snapshot) -> tuple[dict[tuple[str, str], Forecast], list[Risk]]:
+        store, horizon = self.store, settings.forecast_horizon_ticks
+        try:
+            fcs = forecast(snap, horizon)
+        except Exception:  # noqa: BLE001
+            log.exception("fallback", component="forecast")
+            store.record_fallback("forecast")
+            fcs = {(s.id, f): Forecast([0.0] * horizon, [0.0] * horizon, "none")
+                   for s in snap.stations for f in s.capacity}
+        try:
+            risks = assess_risk(snap, fcs)
+        except Exception:  # noqa: BLE001
+            log.exception("fallback", component="risk")
+            store.record_fallback("risk")
+            risks = []
+        store.forecasts = fcs
+        store.risks = {(r.station_id, r.fuel): r for r in risks}
+        return fcs, risks
+
+    async def _save(self) -> None:
+        if self.repo is not None:
+            await self.repo.flush(self.store)
 
     def _merge_recommendations(self, tick: int, planned: list[RecommendationIn]) -> None:
         """One pending recommendation per (station, fuel): refreshed in place each tick (stable id for
@@ -114,7 +173,11 @@ class Engine:
         pending = {(r.station_id, r.fuel): r for r in store.recommendations.values() if r.status == "pending"}
         keep = set()
         for p in planned:
-            text, source = explain(p, snap)
+            try:
+                text, source = explain(p, snap)
+            except Exception:  # noqa: BLE001
+                store.record_fallback("explain")
+                text, source = p.reason, "template"
             fields = dict(station_id=p.station_id, depot_id=p.depot_id, route_id=p.route_id, fuel=p.fuel,
                           quantity=p.quantity, reason=p.reason, signals=p.signals, constraints=p.constraints,
                           impact=p.impact, confidence=p.confidence, alternatives=p.alternatives,

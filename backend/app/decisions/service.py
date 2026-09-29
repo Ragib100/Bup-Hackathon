@@ -49,6 +49,8 @@ class DecisionService:
                 rec.status = "submitted"
             log.info("decision", action="approve", rec_id=rec.id, mode=mode, actor=actor,
                      allocation_id=decision.allocation_id, error=decision.error_code)
+            self.store.audit(actor, "allocation.approve", "recommendation", str(rec.id), {
+                **body, "mode": mode, "allocation_id": decision.allocation_id, "error": decision.error_code})
             self.store.publish("decision.updated", {"id": decision.id})
             return decision
 
@@ -63,6 +65,7 @@ class DecisionService:
                             mode="manual", action="reject", note=reason or None)
         self.store.decisions.appendleft(decision)
         log.info("decision", action="reject", rec_id=rec.id, actor=actor)
+        self.store.audit(actor, "recommendation.reject", "recommendation", str(rec.id), {"reason": reason})
         self.store.publish("decision.updated", {"id": decision.id})
         return decision
 
@@ -77,6 +80,8 @@ class DecisionService:
         except SimUnavailable as e:
             raise DecisionError(503, "SIM_UNAVAILABLE", str(e)) from e
         self.store.decisions.appendleft(decision)
+        self.store.audit(actor, "allocation.cancel", "allocation", str(allocation_id),
+                         {"status": decision.allocation_status})
         self.store.publish("decision.updated", {"id": decision.id})
         return decision
 

@@ -59,3 +59,31 @@ async def test_outage_degrades_then_recovers() -> None:
     client.next = good
     await engine.run_once()
     assert not store.degraded and "sim_degraded" not in active_types(store)
+
+
+async def test_outage_keeps_stockout_alerts_open() -> None:
+    """Regression: a sim outage must not silently resolve the alerts operators need most."""
+    engine, store, client = make()
+    snap: Snapshot = client.next
+    for st in snap.stations:
+        for f in st.inventory:
+            st.inventory[f] = 10.0
+    await engine.run_once()
+    before = {k for k in store.active_alert_keys if k.startswith("stockout:")}
+    assert before
+    client.next = SimUnavailable("down")
+    await engine.run_once()
+    assert before <= set(store.active_alert_keys)
+
+
+async def test_pipeline_survives_intel_crash(monkeypatch: Any) -> None:
+    import app.pipeline as p
+
+    def boom(*a: Any, **k: Any) -> None:
+        raise RuntimeError("model exploded")
+
+    monkeypatch.setattr(p, "forecast", boom)
+    monkeypatch.setattr(p, "plan", boom)
+    engine, store, _ = make()
+    await engine.run_once()
+    assert store.snapshot is not None and store.fallbacks["forecast"] == 1 and store.fallbacks["planner"] == 1

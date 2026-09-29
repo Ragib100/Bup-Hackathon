@@ -1,6 +1,6 @@
 # infra/
 
-`docker-compose.yml` services: simulator (pinned `asifmahmoud414/bup-fuel-supply-simulator:1.0.0`), postgres:16-alpine, backend, frontend (nginx), prometheus, grafana.
+`docker-compose.yml` services: simulator (pinned `asifmahmoud414/bup-fuel-supply-simulator:1.0.0`), postgres:17, backend, frontend (nginx), prometheus, grafana.
 Folders: `prometheus/prometheus.yml`, `grafana/provisioning/{datasources,dashboards}/`.
 
 Rules

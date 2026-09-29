@@ -1,23 +1,32 @@
 # Simple commands for the whole team. Run from the repo root. `make help` lists them.
-COMPOSE = docker compose -f infra/docker-compose.yml
+COMPOSE = docker compose --env-file .env -f infra/docker-compose.yml
 SIM ?= http://localhost:8000
 UV = uv --directory backend
 
 help:  ## Show commands
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
 
-up:  ## Start everything (our simulator + backend + frontend)
+env:  ## Create .env with random secrets (run once)
+	@test -f .env && echo ".env already exists, not touching it" || python3 scripts/make_env.py
+
+.env:
+	@echo "No .env yet, creating one"; python3 scripts/make_env.py
+
+infra-up: .env  ## Start only simulator + postgres + prometheus + grafana (no app build)
+	$(COMPOSE) --profile sim up -d simulator-api postgres prometheus grafana
+
+up: .env  ## Start everything (our simulator + backend + frontend + db + monitoring)
 	$(COMPOSE) --profile sim up -d --build
-up-app:  ## Backend + frontend against another sim: make up-app SIM_BASE_URL=http://host.docker.internal:8000
+up-app: .env  ## Backend + frontend against another sim: make up-app SIM_BASE_URL=http://host.docker.internal:8000
 	SIM_BASE_URL=$(SIM_BASE_URL) $(COMPOSE) up -d --build backend frontend
-down:  ## Stop everything
+down: .env  ## Stop everything (data is kept)
 	$(COMPOSE) --profile sim down
-logs:  ## Follow logs
+logs: .env  ## Follow logs
 	$(COMPOSE) --profile sim logs -f --tail=100
-ps:  ## Show running services
+ps: .env  ## Show running services
 	$(COMPOSE) --profile sim ps
 
-sim-up:  ## Start only the simulator (for local dev)
+sim-up: .env  ## Start only the simulator (for local dev)
 	$(COMPOSE) --profile sim up -d simulator-api
 sim-run:  ## Simulator: start ticking
 	curl -s -X POST $(SIM)/admin/run; echo
@@ -27,6 +36,9 @@ sim-step:  ## Simulator: advance one tick
 	curl -s -X POST $(SIM)/admin/step; echo
 sim-reset:  ## Simulator: wipe and reload scenario
 	curl -s -X POST $(SIM)/admin/reset; echo
+db-migrate:  ## Apply database migrations (needs postgres running)
+	$(UV) run alembic upgrade head
+
 check-sim:  ## Judge rule: verify our code works with the simulator at SIM=<url>
 	$(UV) run python -m app.sim.check $(SIM)
 
@@ -44,4 +56,4 @@ lint:  ## Lint backend + type-check frontend
 	$(UV) run ruff check . && $(UV) run mypy app
 	cd frontend && pnpm lint
 
-.PHONY: help up up-app down logs ps sim-up sim-run sim-pause sim-step sim-reset check-sim dev-backend dev-frontend install test lint
+.PHONY: help env infra-up db-migrate up up-app down logs ps sim-up sim-run sim-pause sim-step sim-reset check-sim dev-backend dev-frontend install test lint

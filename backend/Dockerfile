@@ -4,6 +4,8 @@ ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
 COPY pyproject.toml uv.lock* ./
 RUN uv sync --no-dev --no-install-project
 COPY app ./app
+COPY alembic ./alembic
+COPY alembic.ini docker-entrypoint.sh ./
 
 FROM python:3.12-slim-bookworm
 RUN useradd --create-home --uid 10001 app
@@ -14,4 +16,4 @@ USER app
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --retries=3 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8080/api/health', timeout=2)"
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--proxy-headers"]
+ENTRYPOINT ["sh", "/app/docker-entrypoint.sh"]

@@ -23,13 +23,13 @@ Sessions 2 · Wave 1 · Depends: RG-01 · Unblocks: RG-04, RS-02
 - Tests with `httpx.MockTransport`: success, 503 retry, breaker opens, stale header, 409 parsing, invalid payload → `SimInvalidResponse`, replay returning 200.
 - Done when: tests pass, and against the running sim `uv run python -m app.sim.client` prints a snapshot summary.
 
-### RG-03 · Database + snapshot store `[ ]`
+### RG-03 · Database + snapshot store `[x]`
 Sessions 1 · Wave 2 · Depends: RG-01, SA-01 (Postgres in compose) · Unblocks: RG-04, SA-03
 - SQLAlchemy 2 async + asyncpg + Alembic. Tables: `snapshots(tick, data jsonb, stale)`, `alerts`, `recommendations`, `decisions`, `audit_log`, `users` (empty; Saif fills logic).
 - `app/state/repo.py`: save/load latest snapshot. In-memory last-known-good that survives DB down.
 - Done when: `uv run alembic upgrade head` works on compose Postgres, and repo tests pass.
 
-### RG-04 · Tick loop (SSE + polling fallback + pipeline) `[ ]`
+### RG-04 · Tick loop (SSE + polling fallback + pipeline) `[x]`
 Sessions 2 · Wave 2 · Depends: RG-02, RG-03 · Unblocks: RG-05, SA-04
 - **Starting point:** MVP in `sim/stream.py` + `pipeline.py`. Review and test against the running sim.
 - `app/sim/stream.py`: SSE listener; reconnect with backoff; if no event for 45s or 503, fall back to polling `/v1/instance` every 2s; full re-GET after reconnect.
@@ -67,3 +67,5 @@ Sessions 1 · Wave 4 · Depends: RG-06
 ## Log (newest last: date · task · what changed · notes for next task)
 2026-09-29 · RG-01 · uv.lock + .python-version (3.12) added; ruff line-length 120; fixed mypy ignores, /api/health typing, reroute test. 12 tests + ruff + mypy green. Live check vs sim: health ok, 5 recs/8 alerts at tick 60, approve → allocation ARRIVED, double approve → 409 NOT_PENDING, check-sim COMPATIBLE · Next: RG-02 hardening; first `uv sync` downloads ~70 pkgs (slow on weak Wi-Fi).
 2026-09-29 · RG-02 · client: one typed method per /v1 endpoint, SimInvalidResponse (bad JSON/shape, breaker untouched), any 2xx on POST, demand-history 1200 + clamp, snapshot stale if any response stale, half-open recovery; pipeline keeps last snapshot + `sim_invalid_response` alert; Fuel StrEnum; `python -m app.sim.client` summary. 25 tests green. Live faults verified: stale_data → stale=True, unavailable → breaker opens after 5. Compose service renamed `simulator-api` (matches organizers' compose) · Next: RG-03 needs SA-01 Postgres; RG-04/05 can start.
+2026-09-29 · RG-03 · db/models.py (snapshots, alerts, recommendations, decisions, audit_log, users; jsonb `data`), Alembic (async env, initial migration), state/repo.py: flush only changed rows (digest), snapshot per tick without demand_history, prune to 5000, restore (ids continue, last-known-good, history), DB-down tolerant. Container runs `alembic upgrade head` on start · Gotcha: Snapshot.demand_history now defaults to [].
+2026-09-29 · RG-04 · pipeline: SSE wakes per tick; stream down → poll /v1/instance every 2s, full run only on tick change; 10s refresh while live; per-step fallbacks (forecast/risk/planner/explain); system alerts (sys:*) separated so an outage no longer resolves stockout alerts (bug fixed); audit for degraded on/off, reset, approve/reject/cancel; one `pipeline_run` log per tick. Live: 26 ticks → 26 runs; sim killed → degraded + breaker open + state still served; sim back → recovered; no tracebacks. 30 tests green · Next: RG-05.

@@ -19,10 +19,10 @@ Windows users: run everything inside the **WSL Ubuntu** terminal, not PowerShell
 git clone https://github.com/rashed-48/Bup-Hackathon.git
 cd Bup-Hackathon
 git config pull.rebase true   # avoids 'divergent branches' errors
-cp .env.example .env
+make env                      # creates .env with random secrets (never commit it)
 ```
-Open `.env` and fill the empty values (ask the team for the shared ones; never send them publicly).
-For random secrets run `openssl rand -hex 32` and paste the result.
+All secrets are generated for you. Optional: paste an `ANTHROPIC_API_KEY` into `.env` for AI explanations.
+Then start the stack: `make infra-up` (simulator + database + monitoring) or `make up` (everything).
 Rashed (repo owner): GitHub → repo → Settings → Collaborators → add Saif, Ragib, and Arafat.
 
 ## C. Every task: the 4-step loop (everyone works on `main`)

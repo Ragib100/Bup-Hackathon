@@ -4,10 +4,10 @@ Start a task: open Claude in the repo folder and type **`I am Saif. Do SA-01.`**
 Total: 7 tasks · 10 sessions. `[ ]` = todo, `[~]` = in progress, `[x]` = merged to main.
 
 ---
-### SA-01 · Infra base + Makefile `[ ]`
+### SA-01 · Infra base + Makefile `[x]`
 Sessions 1 · Wave 1 · Depends: none · Unblocks: SA-02, RG-03 (needs Postgres), everyone's local sim
 - **Starting point:** `infra/docker-compose.yml` (sim, backend, frontend), `Makefile`, and Prometheus/Grafana config files exist. Add postgres, prometheus, and grafana services here in SA-01 (fix the compose comment that says SA-02 adds Postgres); verify `make up`.
-- `infra/docker-compose.yml`: simulator (pinned 1.0.0), postgres:16-alpine (volume, healthcheck, internal only), prometheus, grafana (pinned tags, `env_file: ../.env`). Networks: `internal` + `public`.
+- `infra/docker-compose.yml`: simulator (pinned 1.0.0), postgres:17 (volume, healthcheck, internal only), prometheus, grafana (pinned tags, `env_file: ../.env`). Networks: `internal` + `public`.
 - `Makefile` at the root with simple commands: `make up`, `make down`, `make logs`, `make sim-run`, `make sim-pause`, `make sim-reset`, `make test`, `make lint`.
 - Done when: `make up`, then `curl localhost:8000/v1/health` returns ok, and Grafana opens on :3001.
 
@@ -51,3 +51,4 @@ Sessions 1 · Wave 4 · Depends: RG-05, SA-03 (endpoints need a login cookie)
 
 ---
 ## Log (newest last: date · task · what changed · notes for next task)
+2026-09-29 · SA-01 · compose: postgres:17 (localhost-only port, healthcheck, volume), prometheus v2.55.1, grafana 11.3.1 on :3001, networks internal/public, secrets only to backend+postgres; Makefile: `make env` (random secrets via scripts/make_env.py), `infra-up`, `db-migrate`, --env-file .env. Verified: sim health ok, grafana 200, postgres healthy · Next: SA-02 (compose app build + CI).

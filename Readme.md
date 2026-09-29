@@ -5,8 +5,8 @@ BUP CSE Fest 2026 Hackathon. An intelligent decision-support platform on top of 
 
 ## Quick start
 ```bash
-cp .env.example .env   # fill secrets
-make up
+make env    # creates .env with random secrets
+make up     # builds + starts everything (first time is slow: downloads images)
 ```
 | Service | URL |
 |---|---|

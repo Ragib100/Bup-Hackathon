@@ -140,7 +140,7 @@ class Snapshot(SimModel):
     supply_arrivals: list[SupplyArrival]
     events: list[SimEvent]
     allocations: list[Allocation]
-    demand_history: list[DemandRow]
+    demand_history: list[DemandRow] = Field(default_factory=list)  # not persisted (lives in the sim)
     metrics: Metrics
 
     @property

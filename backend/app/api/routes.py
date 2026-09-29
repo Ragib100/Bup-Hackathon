@@ -28,6 +28,13 @@ def _err(status: int, code: str, message: str) -> JSONResponse:
     return JSONResponse({"error": {"code": code, "message": message}}, status_code=status)
 
 
+def _db_status(s: Any) -> dict[str, Any]:
+    repo = s.repo
+    if repo is None:
+        return {"status": "degraded", "detail": "disabled: in-memory only (set POSTGRES_PASSWORD)"}
+    return {"status": "ok"} if repo.ok else {"status": "degraded", "detail": f"unreachable ({repo.last_error})"}
+
+
 @router.get("/health")
 async def health(request: Request) -> dict[str, Any]:
     s = _ctx(request)
@@ -35,15 +42,16 @@ async def health(request: Request) -> dict[str, Any]:
     stats: RequestStats = s.stats
     try:
         await client.health()
+        stream = "live stream" if s.listener.connected else "stream down, polling every 2s"
         sim = {"status": "degraded" if store.degraded or client.stale else "ok",
-               "detail": store.degraded_reason or ("stale data" if client.stale else None)}
+               "detail": store.degraded_reason or ("stale data" if client.stale else stream)}
     except Exception as e:  # noqa: BLE001
         sim = {"status": "down", "detail": type(e).__name__}
     age = time.time() - store.snapshot_at if store.snapshot_at else None
     fresh = age is not None and age < 30
     components: dict[str, dict[str, Any]] = {
         "backend": {"status": "ok"},
-        "database": {"status": "ok", "detail": "in-memory (MVP)"},
+        "database": _db_status(s),
         "simulator": sim,
         "forecast": {"status": "ok" if fresh and not store.fallbacks.get("forecast") else "degraded",
                      "detail": f"last run {store.last_pipeline_ms:.0f} ms" if store.last_pipeline_ms else None},
