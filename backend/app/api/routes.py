@@ -60,7 +60,9 @@ async def health(request: Request) -> dict[str, Any]:
         "forecast": {"status": "ok" if fresh and not store.fallbacks.get("forecast") else "degraded",
                      "detail": f"last run {store.last_pipeline_ms:.0f} ms" if store.last_pipeline_ms else None},
         "decision_engine": {"status": "ok" if fresh else "degraded",
-                            "detail": f"mode {s.engine.mode}, fallbacks {sum(store.fallbacks.values())}"},
+                            "detail": f"mode {s.engine.mode}"
+                            + (f" (auto paused: {s.engine.auto_blocked})" if s.engine.auto_blocked else "")
+                            + f", fallbacks {sum(store.fallbacks.values())}"},
     }
     statuses = {c["status"] for c in components.values()}
     overall = "down" if sim["status"] == "down" and store.snapshot is None else (

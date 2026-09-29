@@ -51,6 +51,7 @@ class Engine:
         self._wake = asyncio.Event()
         self._last_full = 0.0
         self._incident_task: asyncio.Task[None] | None = None
+        self.auto_blocked: str | None = None  # why auto mode is paused right now (None = not paused)
 
     def wake(self) -> None:
         self._wake.set()
@@ -160,14 +161,45 @@ class Engine:
             alerts=len(store.active_alert_keys))
         store.publish("state.updated", {"tick": snap.tick})
 
-        if self.mode == "auto" and not snap.stale and self.client.breaker.state == "closed":
-            for rec in list(store.recommendations.values()):
-                if rec.status == "pending" and rec.confidence >= settings.auto_confidence_min:
-                    try:
-                        await self.decisions.approve(rec.id, actor="auto", mode="auto")
-                    except DecisionError as e:  # e.g. an operator decided it in the meantime
-                        log.info("auto_approve_skipped", rec_id=rec.id, code=e.code)
+        await self._auto_approve(snap)
         await self._save()
+
+    def auto_block_reason(self, snap: Snapshot) -> str | None:
+        """Why auto mode may not submit right now (None = it may). Low-confidence recs are handled per rec."""
+        if self.mode != "auto":
+            return None
+        if snap.stale:
+            return "simulator data is stale"
+        if self.client.breaker.state != "closed":
+            return f"simulator circuit breaker {self.client.breaker.state}"
+        if self.store.degraded:
+            return "degraded mode"
+        return None
+
+    async def _auto_approve(self, snap: Snapshot) -> None:
+        """Auto mode: submit pending recs with confidence ≥ AUTO_CONFIDENCE_MIN, only when the data can be
+        trusted. Everything else stays pending for a human."""
+        if self.mode != "auto":
+            self.auto_blocked = None
+            return
+        blocked = self.auto_block_reason(snap)
+        if blocked != self.auto_blocked:  # log/audit only when the reason changes, not every tick
+            if blocked:
+                log.warning("auto_paused", reason=blocked)
+                self.store.audit("system", "auto_paused", detail={"reason": blocked})
+            elif self.auto_blocked is not None:
+                log.info("auto_resumed")
+                self.store.audit("system", "auto_resumed")
+            self.auto_blocked = blocked
+        if blocked:
+            return
+        for rec in list(self.store.recommendations.values()):
+            if rec.status != "pending" or rec.confidence < settings.auto_confidence_min:
+                continue  # low confidence: needs human review, stays pending
+            try:
+                await self.decisions.approve(rec.id, actor="auto", mode="auto", updated_tick=rec.updated_tick)
+            except DecisionError as e:  # e.g. an operator decided it in the meantime
+                log.info("auto_approve_skipped", rec_id=rec.id, code=e.code)
 
     def _intel(self, snap: Snapshot) -> tuple[dict[tuple[str, str], Forecast], list[Risk]]:
         store, horizon = self.store, settings.forecast_horizon_ticks
