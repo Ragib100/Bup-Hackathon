@@ -14,7 +14,7 @@ Sessions 2 · Wave 1 · Depends: none · Unblocks: AR-02..05, SA-02
 - `frontend/Dockerfile`: build stage, then Next standalone server as non-root `node`. `next.config.ts` rewrites `/api` → `backend:8080` (compression off for SSE).
 - Done when: `pnpm dev` shows the layout with mock data, and `pnpm lint && pnpm build` pass.
 
-### AR-02 · Overview page `[ ]`
+### AR-02 · Overview page `[x]`
 Sessions 2 · Wave 2 · Depends: AR-01
 - 2 depot cards + 4 station cards grouped by region. Per fuel: inventory bar (% of capacity, color by risk level), hours-to-stockout. Status badges (OPEN/OUTAGE/CONSTRAINED).
 - Routes list (AVAILABLE/DISRUPTED, transit, max). Incoming supply timeline (next arrivals, DELAYED highlighted). In-transit shipments. KPI row: service level, unmet L, active alerts, pending recommendations.
@@ -53,3 +53,4 @@ Sessions 1 · Wave 4 · Depends: SA-03, SA-06
 ## Log (newest last: date · task · what changed · notes for next task)
 2026-09-29 · AR-01 · types.ts synced to CONTRACTS (updated_tick, IncidentSummary, sim_invalid_response, error codes); typed mock backend in src/mocks (all endpoints, roles, REC_CHANGED/NOT_PENDING/CANNOT_CANCEL); hooks per endpoint (useApprove sends updated_tick); top bar tick/sim time/status/health; ESLint; Dockerfile --frozen-lockfile · `pnpm dev`=mocks, `pnpm dev:live`=real backend; VITE_MOCK_ROLE=viewer to test hidden buttons; pnpm via `npx pnpm@10` if not installed (Node 25 has no corepack)
 2026-09-29 · AR-01 · switched Vite → Next.js 16 App Router (React 19): pages now in src/app/(main)/**/page.tsx, /api proxied via next.config.ts rewrites (BACKEND_URL), Docker = standalone node server non-root; env vars now NEXT_PUBLIC_USE_MOCKS / NEXT_PUBLIC_MOCK_ROLE · every page needs "use client"; use next/link + usePathname/useParams, not react-router
+2026-09-29 · AR-02 · Overview page: KPI row, depot/station cards grouped by region (inventory bars colored by risk, hours-to-stockout, status badges), routes, incoming supply timeline (DELAYED highlighted), in-transit list; shared components/ui.tsx (Card, StatusBadge, InventoryBar, Kpi, QueryState) · reuse ui.tsx in AR-03..05; everything is derived from /api/state, no hard-coded ids; station cards link to /stations/[id]
