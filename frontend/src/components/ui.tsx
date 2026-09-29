@@ -23,7 +23,7 @@ const BADGE: Record<string, string> = {
   OPEN: "bg-ok/15 text-ok", AVAILABLE: "bg-ok/15 text-ok", ARRIVED: "bg-ok/15 text-ok", RUNNING: "bg-ok/15 text-ok",
   CONSTRAINED: "bg-watch/15 text-watch", DELAYED: "bg-watch/15 text-watch", PAUSED: "bg-watch/15 text-watch",
   OUTAGE: "bg-critical/15 text-critical", DISRUPTED: "bg-critical/15 text-critical", FAILED: "bg-critical/15 text-critical",
-  IN_TRANSIT: "bg-accent/15 text-accent",
+  IN_TRANSIT: "bg-accent/15 text-accent", APPROVED: "bg-accent/15 text-accent", SUBMITTED: "bg-ok/15 text-ok",
 };
 
 export function StatusBadge({ status }: { status: string }) {

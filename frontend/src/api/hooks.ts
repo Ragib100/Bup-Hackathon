@@ -31,7 +31,7 @@ export const useMe = () =>
 export const useMode = () => useQuery({ queryKey: ["mode"], queryFn: () => api<{ mode: Mode }>("/settings/mode") });
 
 // --- writes (every write refetches everything; the backend is the source of truth) ----------------
-function useWrite<V>(fn: (v: V) => Promise<unknown>) {
+function useWrite<V, R>(fn: (v: V) => Promise<R>) {
   const qc = useQueryClient();
   return useMutation({ mutationFn: fn, onSettled: () => qc.invalidateQueries() });
 }
