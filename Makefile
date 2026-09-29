@@ -39,6 +39,9 @@ sim-step:  ## Simulator: advance one tick
 	curl -s -X POST $(SIM)/admin/step; echo
 sim-reset:  ## Simulator: wipe and reload scenario
 	curl -s -X POST $(SIM)/admin/reset; echo
+user-add:  ## Add/update a login: make user-add U=rashed ROLE=operator (asks for the password)
+	$(UV) run python -m app.api.users add $(U) $(ROLE)
+
 db-migrate:  ## Apply database migrations (needs postgres running)
 	$(UV) run alembic upgrade head
 
@@ -59,4 +62,4 @@ lint:  ## Lint backend + type-check frontend
 	$(UV) run ruff check . && $(UV) run mypy app
 	cd frontend && pnpm lint
 
-.PHONY: help env infra-up db-migrate deploy up up-app down logs ps sim-up sim-run sim-pause sim-step sim-reset check-sim dev-backend dev-frontend install test lint
+.PHONY: help env infra-up user-add db-migrate deploy up up-app down logs ps sim-up sim-run sim-pause sim-step sim-reset check-sim dev-backend dev-frontend install test lint

@@ -21,7 +21,7 @@ cd Bup-Hackathon
 git config pull.rebase true   # avoids 'divergent branches' errors
 make env                      # creates .env with random secrets (never commit it)
 ```
-All secrets are generated for you. Optional: paste an `ANTHROPIC_API_KEY` into `.env` for AI explanations.
+All secrets are generated for you. Log in as `admin` with the `ADMIN_PASSWORD` from `.env`; add teammates with `make user-add U=<name> ROLE=operator`. Optional: paste an `ANTHROPIC_API_KEY` into `.env` for AI explanations.
 Then start the stack: `make infra-up` (simulator + database + monitoring) or `make up` (everything).
 Rashed (repo owner): GitHub → repo → Settings → Collaborators → add Saif, Ragib, and Arafat.
 

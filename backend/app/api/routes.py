@@ -1,5 +1,5 @@
 """REST + SSE for the operator UI. Shapes follow docs/CONTRACTS.md.
-MVP has no auth yet: SA-03 adds require_role() to the write endpoints."""
+Roles: GETs → `reader` (login only if AUTH_READS), decisions → operator, settings → admin."""
 
 import asyncio
 import time
@@ -7,9 +7,10 @@ from collections.abc import AsyncIterator
 from dataclasses import asdict
 from typing import Any
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
+from app.api.deps import Admin, Operator, rate_limit, reader
 from app.decisions.service import DecisionError
 from app.intel.explain import summarize_incident
 from app.obs.requests import RequestStats
@@ -18,7 +19,8 @@ from app.sim.client import SimError
 from app.sim.models import ACTIVE_ALLOCATION
 
 router = APIRouter(prefix="/api")
-ACTOR = "operator"  # replaced by the logged-in user once auth lands (SA-03)
+READ = [Depends(reader)]
+DECIDE = [Depends(rate_limit("decide", 30, 60))]
 
 
 def _ctx(request: Request) -> Any:
@@ -70,7 +72,7 @@ async def health(request: Request) -> dict[str, Any]:
     }
 
 
-@router.get("/state")
+@router.get("/state", dependencies=READ)
 async def state(request: Request) -> Any:
     store = _ctx(request).store
     snap = store.snapshot
@@ -96,7 +98,7 @@ async def state(request: Request) -> Any:
     }
 
 
-@router.get("/stations/{station_id}/forecast")
+@router.get("/stations/{station_id}/forecast", dependencies=READ)
 async def station_forecast(request: Request, station_id: str, fuel: str = Query(...)) -> Any:
     s = _ctx(request)
     snap = s.store.snapshot
@@ -121,13 +123,13 @@ async def station_forecast(request: Request, station_id: str, fuel: str = Query(
     }
 
 
-@router.get("/alerts", response_model=list[Alert])
+@router.get("/alerts", response_model=list[Alert], dependencies=READ)
 async def alerts(request: Request, active: bool = True, limit: int = Query(100, le=500)) -> list[Alert]:
     items = sorted(_ctx(request).store.alerts.values(), key=lambda a: a.id, reverse=True)
     return [a for a in items if not active or a.resolved_at is None][:limit]
 
 
-@router.get("/incidents/summary", response_model=IncidentSummary)
+@router.get("/incidents/summary", response_model=IncidentSummary, dependencies=READ)
 async def incident_summary(request: Request) -> IncidentSummary:
     """Cached summary of the active alerts (regenerated off the tick path when they change)."""
     store = _ctx(request).store
@@ -139,58 +141,59 @@ async def incident_summary(request: Request) -> IncidentSummary:
                            text=text, source=source)
 
 
-@router.get("/recommendations", response_model=list[Recommendation])
+@router.get("/recommendations", response_model=list[Recommendation], dependencies=READ)
 async def recommendations(request: Request, status: str | None = "pending") -> list[Recommendation]:
     items = sorted(_ctx(request).store.recommendations.values(),
                    key=lambda r: (r.impact.get("hours_before") or 1e9, -r.id))
     return [r for r in items if status in (None, "all") or r.status == status]
 
 
-@router.post("/recommendations/{rec_id}/approve", response_model=Decision)
-async def approve(request: Request, rec_id: int) -> Any:
+@router.post("/recommendations/{rec_id}/approve", response_model=Decision, dependencies=DECIDE)
+async def approve(request: Request, rec_id: int, me: Operator) -> Any:
     try:
-        d = await _ctx(request).decisions.approve(rec_id, actor=ACTOR)
+        d = await _ctx(request).decisions.approve(rec_id, actor=me.username)
     except DecisionError as e:
         return _err(e.status, e.code, e.message)
     _ctx(request).engine.wake()
     return d
 
 
-@router.post("/recommendations/{rec_id}/reject", response_model=Decision)
-async def reject(request: Request, rec_id: int, body: RejectBody) -> Any:
+@router.post("/recommendations/{rec_id}/reject", response_model=Decision, dependencies=DECIDE)
+async def reject(request: Request, rec_id: int, body: RejectBody, me: Operator) -> Any:
     try:
-        return await _ctx(request).decisions.reject(rec_id, actor=ACTOR, reason=body.reason)
+        return await _ctx(request).decisions.reject(rec_id, actor=me.username, reason=body.reason)
     except DecisionError as e:
         return _err(e.status, e.code, e.message)
 
 
-@router.post("/allocations/{allocation_id}/cancel", response_model=Decision)
-async def cancel(request: Request, allocation_id: int) -> Any:
+@router.post("/allocations/{allocation_id}/cancel", response_model=Decision, dependencies=DECIDE)
+async def cancel(request: Request, allocation_id: int, me: Operator) -> Any:
     try:
-        d = await _ctx(request).decisions.cancel(allocation_id, actor=ACTOR)
+        d = await _ctx(request).decisions.cancel(allocation_id, actor=me.username)
     except DecisionError as e:
         return _err(e.status, e.code, e.message)
     _ctx(request).engine.wake()
     return d
 
 
-@router.get("/decisions", response_model=list[Decision])
+@router.get("/decisions", response_model=list[Decision], dependencies=READ)
 async def decisions(request: Request, limit: int = Query(50, le=500)) -> list[Decision]:
     return list(_ctx(request).store.decisions)[:limit]
 
 
-@router.get("/settings/mode")
+@router.get("/settings/mode", dependencies=READ)
 async def get_mode(request: Request) -> dict[str, str]:
     return {"mode": _ctx(request).engine.mode}
 
 
 @router.put("/settings/mode")
-async def set_mode(request: Request, body: ModeBody) -> dict[str, str]:
+async def set_mode(request: Request, body: ModeBody, me: Admin) -> dict[str, str]:
     _ctx(request).engine.mode = body.mode
+    _ctx(request).store.audit(me.username, "settings.mode", "settings", "mode", {"mode": body.mode})
     return {"mode": body.mode}
 
 
-@router.get("/stream")
+@router.get("/stream", dependencies=READ)
 async def stream(request: Request) -> StreamingResponse:
     store = _ctx(request).store
 

@@ -8,6 +8,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from app.api.security import limiter
+from app.api.users import Users
 from app.decisions.service import DecisionService
 from app.main import create_app
 from app.obs.requests import RequestStats
@@ -69,7 +71,18 @@ async def _running_app(starve: bool = True) -> TestClient:
     app.state.store, app.state.client, app.state.engine = store, sim, engine
     app.state.decisions, app.state.listener, app.state.repo = engine.decisions, FakeListener(), None
     app.state.stats = RequestStats()
+    users = Users(None)  # in-memory accounts, one per role
+    for role in ("viewer", "operator", "admin"):
+        await users.upsert(role, f"{role}-password-123", role)
+    app.state.users = users
+    limiter._hits.clear()
     return TestClient(app, raise_server_exceptions=False)
+
+
+def login(client: TestClient, role: str) -> TestClient:
+    r = client.post("/api/auth/login", json={"username": role, "password": f"{role}-password-123"})
+    assert r.status_code == 200, r.text
+    return client
 
 
 @pytest.fixture
@@ -123,12 +136,14 @@ async def test_incident_summary(client: TestClient) -> None:
 
 
 async def test_mode_roundtrip(client: TestClient) -> None:
+    login(client, "admin")
     assert client.put("/api/settings/mode", json={"mode": "auto"}).json() == {"mode": "auto"}
     assert client.get("/api/settings/mode").json() == {"mode": "auto"}
 
 
 # --- errors: always {"error": {...}}, never FastAPI's {"detail": ...} -------------------------
 async def test_bad_body_is_validation_error(client: TestClient) -> None:
+    login(client, "admin")
     assert_error(client.put("/api/settings/mode", json={"mode": "chaos"}), 422, "VALIDATION_ERROR")
     assert_error(client.put("/api/settings/mode", content=b"not json",
                             headers={"content-type": "application/json"}), 422, "VALIDATION_ERROR")
@@ -138,6 +153,7 @@ async def test_bad_body_is_validation_error(client: TestClient) -> None:
 async def test_unknown_things_are_404(client: TestClient) -> None:
     assert_error(client.get("/api/nope"), 404, "HTTP_404")
     assert_error(client.get("/api/stations/nope/forecast?fuel=DIESEL"), 404, "NOT_FOUND")
+    login(client, "operator")
     assert_error(client.post("/api/recommendations/999999/approve"), 404, "NOT_FOUND")
 
 
