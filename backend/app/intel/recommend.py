@@ -15,8 +15,8 @@ CONSTRAINED_PENALTY = 0.05  # depot flagged by the sim: dispatch may slip
 
 
 def eta_tick(snap: Snapshot, transit_ticks: int) -> int:
-    """Same convention as Snapshot.arrival_tick for a new PENDING allocation (conservative by one tick)."""
-    return snap.tick + 1 + transit_ticks
+    """Same convention as Snapshot.arrival_tick for a new PENDING allocation: departs now, lands after row T+transit."""
+    return snap.tick + transit_ticks
 
 
 def with_shipment(snap: Snapshot, risk: Risk, fc: Forecast, inbound: dict[int, float], transit: int,

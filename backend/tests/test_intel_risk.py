@@ -31,11 +31,11 @@ def test_inventory_never_goes_negative_and_shortfall_is_unmet(snap: Snapshot) ->
     assert r.level == "critical" and r.p_stockout == 1.0
 
 
-def test_arrival_counts_after_the_row_before_it(snap: Snapshot) -> None:
-    """A shipment arriving at tick A lands after row A-1 is consumed: projected[k] is tick T+k+1."""
+def test_arrival_lands_after_its_own_row(snap: Snapshot) -> None:
+    """Arrival tick A lands after row A is consumed (probe A): projected[k] is tick T+k+1."""
     st, t = snap.stations[0], snap.tick
     st.inventory["DIESEL"] = 1000.0
-    r = evaluate(snap, st.id, "DIESEL", flat(), {t + 3: 500.0})
+    r = evaluate(snap, st.id, "DIESEL", flat(), {t + 2: 500.0})
     assert r.projected[:4] == [900.0, 800.0, 1200.0, 1100.0]
     assert r.inbound == 500.0
 
@@ -82,7 +82,7 @@ def test_pending_allocation_uses_estimated_arrival(snap: Snapshot) -> None:
         )
     )
     r = risk_of(snap, st.id, "DIESEL")
-    arrive_idx = snap.arrival_tick(snap.allocations[-1]) - snap.tick - 1
+    arrive_idx = snap.arrival_tick(snap.allocations[-1]) - snap.tick  # lands after row A: projected[A - T]
     assert r.projected[arrive_idx] - r.projected[arrive_idx - 1] > 900  # +1000 minus one row of demand
 
 

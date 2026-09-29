@@ -30,7 +30,7 @@ Each recorded state (every 4 ticks) is replayed through `forecast()` + `assess_r
 | rule | why |
 |---|---|
 | projection: stock − forecast row + arrivals, never below 0 | the sim serves min(demand, stock); the shortfall is reported as `unmet` liters |
-| arrival at tick A counts after row A−1 | conservative order (earlier alerts) until `scripts/probe_sim.py` confirms the real one |
+| arrival tick A lands after row A (fuel visible from tick A+1); PENDING departs on its created tick | measured: `sim-probes.md` probe A (created t0 → IN_TRANSIT dep t0 → arrival t2 → in stock at t3) |
 | PENDING shipments use `created + 1 + transit` | PENDING has no `expected_arrival_tick` |
 | outage: no demand only inside the `station_outage` event window | sales resume at `end_tick + 1`; OUTAGE with no visible event → whole horizon |
 | p_stockout = max over the horizon of Φ(−stock / σ_cum) | σ from the forecast (uniform noise n/√3, summed) |
