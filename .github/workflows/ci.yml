@@ -86,22 +86,14 @@ jobs:
       - name: Package (build images)
         run: $COMPOSE build
       - name: Image scan (critical fails the build)
-<<<<<<< HEAD
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
-=======
-        uses: aquasecurity/trivy-action@v0.36.0
->>>>>>> b492097 (ci: fix trivy-action tag (v0.36.0; the v-less 0.28.0 tag no longer exists))
         with:
           scan-type: image
           image-ref: fuelops-backend
           severity: CRITICAL
           ignore-unfixed: true
           exit-code: "1"
-<<<<<<< HEAD
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
-=======
-      - uses: aquasecurity/trivy-action@v0.36.0
->>>>>>> b492097 (ci: fix trivy-action tag (v0.36.0; the v-less 0.28.0 tag no longer exists))
         with:
           scan-type: image
           image-ref: fuelops-frontend
