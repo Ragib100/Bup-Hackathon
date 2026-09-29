@@ -67,6 +67,16 @@ export function Kpi({ label, value, hint, tone }: { label: string; value: React.
   );
 }
 
+/** Marks text written by the LLM vs. the template fallback. */
+export function SourceTag({ source }: { source: "llm" | "template" }) {
+  return (
+    <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium tracking-wide ${source === "llm" ? "bg-accent/15 text-accent" : "bg-slate-100 text-slate-600"}`}
+      title={source === "llm" ? "Written by the LLM" : "LLM unavailable: built from a template"}>
+      {source === "llm" ? "LLM" : "TEMPLATE"}
+    </span>
+  );
+}
+
 /** Loading / error placeholder so every page shows *something* while data is missing. */
 export function QueryState({ isLoading, error }: { isLoading: boolean; error: unknown }) {
   if (isLoading) return <p className="text-sm text-slate-500">Loading…</p>;

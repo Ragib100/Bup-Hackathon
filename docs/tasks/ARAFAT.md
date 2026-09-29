@@ -20,7 +20,7 @@ Sessions 2 · Wave 2 · Depends: AR-01
 - Routes list (AVAILABLE/DISRUPTED, transit, max). Incoming supply timeline (next arrivals, DELAYED highlighted). In-transit shipments. KPI row: service level, unmet L, active alerts, pending recommendations.
 - Done when: it looks clean at laptop width and fits the demo screen without scrolling the KPI row.
 
-### AR-03 · Alerts + station detail `[ ]`
+### AR-03 · Alerts + station detail `[x]`
 Sessions 1 · Wave 2 · Depends: AR-01
 - Alerts list (severity color, filter by type, active/resolved). Summary panel on top from `GET /api/incidents/summary` (text + LLM/template tag; hide if there are no active alerts).
 - Station page: fuel tabs; chart with actual demand, forecast mean, and band; projected inventory line with a stockout marker; related alerts.
@@ -54,3 +54,4 @@ Sessions 1 · Wave 4 · Depends: SA-03, SA-06
 2026-09-29 · AR-01 · types.ts synced to CONTRACTS (updated_tick, IncidentSummary, sim_invalid_response, error codes); typed mock backend in src/mocks (all endpoints, roles, REC_CHANGED/NOT_PENDING/CANNOT_CANCEL); hooks per endpoint (useApprove sends updated_tick); top bar tick/sim time/status/health; ESLint; Dockerfile --frozen-lockfile · `pnpm dev`=mocks, `pnpm dev:live`=real backend; VITE_MOCK_ROLE=viewer to test hidden buttons; pnpm via `npx pnpm@10` if not installed (Node 25 has no corepack)
 2026-09-29 · AR-01 · switched Vite → Next.js 16 App Router (React 19): pages now in src/app/(main)/**/page.tsx, /api proxied via next.config.ts rewrites (BACKEND_URL), Docker = standalone node server non-root; env vars now NEXT_PUBLIC_USE_MOCKS / NEXT_PUBLIC_MOCK_ROLE · every page needs "use client"; use next/link + usePathname/useParams, not react-router
 2026-09-29 · AR-02 · Overview page: KPI row, depot/station cards grouped by region (inventory bars colored by risk, hours-to-stockout, status badges), routes, incoming supply timeline (DELAYED highlighted), in-transit list; shared components/ui.tsx (Card, StatusBadge, InventoryBar, Kpi, QueryState) · reuse ui.tsx in AR-03..05; everything is derived from /api/state, no hard-coded ids; station cards link to /stations/[id]
+2026-09-29 · AR-03 · Alerts page (incident summary w/ LLM/TEMPLATE tag hidden when no active alerts, active/resolved switch, type filter) + station page (fuel tabs, demand vs forecast band chart, projected inventory with stockout marker, facts, related alerts); shared components/AlertList.tsx, SourceTag in ui.tsx; fuelsOf/title/regionName/compact moved to lib/format.ts · useStationForecast now takes fuel|undefined (enabled guard); Recharts colors must be hex, not CSS vars

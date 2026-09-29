@@ -13,3 +13,16 @@ export function simTime(iso: string | undefined, start = "2026-01-01T00:00:00Z")
   const mm = String(t.getUTCMinutes()).padStart(2, "0");
   return `Day ${day} · ${hh}:${mm}`;
 }
+
+/** Known fuels first, then any extra fuel the simulator sends. */
+export const fuelsOf = (capacity: Record<string, number>): string[] => {
+  const known = ["DIESEL", "PETROL", "OCTANE"];
+  return [...known.filter((f) => f in capacity), ...Object.keys(capacity).filter((f) => !known.includes(f))];
+};
+/** "DIESEL" → "Diesel", "stockout_risk" → "Stockout risk". */
+export const title = (s: string) => (s.charAt(0).toUpperCase() + s.slice(1).toLowerCase()).replace(/_/g, " ");
+/** "region-dhaka" → "Dhaka". */
+export const regionName = (id: string) =>
+  id.replace(/^region[-_]/i, "").replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+/** Chart axis: 12500 → "12.5k". */
+export const compact = (v: number) => (Math.abs(v) >= 1000 ? `${+(v / 1000).toFixed(1)}k` : `${Math.round(v)}`);

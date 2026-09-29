@@ -20,8 +20,12 @@ export const useRecommendations = (status: RecommendationStatus | "all" = "pendi
   useQuery({ queryKey: ["recommendations", status], queryFn: () => api<Recommendation[]>(`/recommendations?status=${status}`) });
 export const useDecisions = (limit = 50) =>
   useQuery({ queryKey: ["decisions", limit], queryFn: () => api<Decision[]>(`/decisions?limit=${limit}`) });
-export const useStationForecast = (id: string, fuel: Fuel) =>
-  useQuery({ queryKey: ["forecast", id, fuel], queryFn: () => api<StationForecast>(`/stations/${id}/forecast?fuel=${fuel}`) });
+/** Waits until both id and fuel are known (the station page learns its fuels from /state). */
+export const useStationForecast = (id: string, fuel: Fuel | undefined) =>
+  useQuery({
+    queryKey: ["forecast", id, fuel], enabled: Boolean(id && fuel),
+    queryFn: () => api<StationForecast>(`/stations/${encodeURIComponent(id)}/forecast?fuel=${fuel}`),
+  });
 export const useMe = () =>
   useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/auth/me"), retry: false, refetchInterval: false });
 export const useMode = () => useQuery({ queryKey: ["mode"], queryFn: () => api<{ mode: Mode }>("/settings/mode") });

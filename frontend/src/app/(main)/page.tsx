@@ -4,16 +4,8 @@
 import Link from "next/link";
 import { useAlerts, useAppState, useRecommendations } from "../../api/hooks";
 import { Card, InventoryBar, Kpi, QueryState, StatusBadge } from "../../components/ui";
-import { hours, liters, pct } from "../../lib/format";
-import { FUELS, type FuelMap, type Level, type SimDepot, type State, type StationView } from "../../lib/types";
-
-/** Known fuels first, then any extra fuel the simulator sends. */
-const fuelsOf = (capacity: FuelMap) => [
-  ...FUELS.filter((f) => f in capacity),
-  ...Object.keys(capacity).filter((f) => !(FUELS as string[]).includes(f)),
-];
-const title = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
-const regionName = (id: string) => id.replace(/^region[-_]/i, "").replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+import { fuelsOf, hours, liters, pct, regionName, title } from "../../lib/format";
+import { type Level, type SimDepot, type State, type StationView } from "../../lib/types";
 
 export default function Overview() {
   const state = useAppState();
