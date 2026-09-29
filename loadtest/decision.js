@@ -61,6 +61,7 @@ export default function (data) {
 }
 
 export function handleSummary(data) {
+  delete data.setup_data; // holds the session cookie; never write it to disk
   return {
     stdout: textSummary(data, { indent: " ", enableColors: true }),
     [`loadtest/results/${RUN}-summary.json`]: JSON.stringify(data, null, 2),

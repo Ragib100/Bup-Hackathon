@@ -1,34 +1,31 @@
 {
-  "setup_data": {
-    "cookie": "fuelops_session=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJhZG1pbiIsImlhdCI6MTc5MDY2OTgzOCwiZXhwIjoxNzkwNjk4NjM4fQ.FIN9y0BFiPskH673hpqurW7mNlbU3wUqoJAarjXwb2U"
-  },
   "root_group": {
     "path": "",
     "id": "d41d8cd98f00b204e9800998ecf8427e",
     "groups": [],
     "checks": [
-        {
-          "name": "/api/state 200",
-          "path": "::/api/state 200",
-          "id": "d5e72cd6152d2156ee69071b43bb2aaf",
-          "passes": 2323,
-          "fails": 0
-        },
-        {
-          "name": "/api/recommendations 200",
-          "path": "::/api/recommendations 200",
-          "id": "f6442845b370a33fbb8f19bd2161fcc3",
-          "passes": 2323,
-          "fails": 0
-        },
-        {
-          "name": "/api/health 200",
-          "path": "::/api/health 200",
-          "id": "f9bed014cce1ba340ed39f258b49076d",
-          "passes": 2323,
-          "fails": 0
-        }
-      ],
+      {
+        "name": "/api/state 200",
+        "path": "::/api/state 200",
+        "id": "d5e72cd6152d2156ee69071b43bb2aaf",
+        "passes": 2323,
+        "fails": 0
+      },
+      {
+        "name": "/api/recommendations 200",
+        "path": "::/api/recommendations 200",
+        "id": "f6442845b370a33fbb8f19bd2161fcc3",
+        "passes": 2323,
+        "fails": 0
+      },
+      {
+        "name": "/api/health 200",
+        "path": "::/api/health 200",
+        "id": "f9bed014cce1ba340ed39f258b49076d",
+        "passes": 2323,
+        "fails": 0
+      }
+    ],
     "name": ""
   },
   "options": {
