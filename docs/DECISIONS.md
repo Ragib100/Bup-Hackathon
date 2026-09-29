@@ -7,7 +7,7 @@ Format: `YYYY-MM-DD | decision | why`. Newest last. One line each.
 2026-09-29 | OR-Tools LP + greedy fallback | explainable, fast (<100ms); greedy is baseline + resilience fallback
 2026-09-29 | Analytic forecast baseline + learned residual | demand formula is published; ML only corrects noise/spikes
 2026-09-29 | Claude Haiku 4.5 for explanations, template fallback | cheap/fast; LLM never on critical path
-2026-09-29 | React+Vite SPA, not Next.js | no SSR needed; smaller attack surface; static nginx serve
+2026-09-29 | ~~React+Vite SPA~~ → replaced by Next.js below | —
 2026-09-29 | k6 for load tests | single binary, scriptable, clean p95/p99 output
 2026-09-29 | uv (Python), pnpm (JS) | fast, lockfile-reproducible installs
 2026-09-29 | 4 owners by area (Ragib backend, Rashed AI/intel, Arafat frontend, Saif devops/sec/obs/LLM-explain) | parallel work, few merge conflicts; CONTRACTS.md + mocks/fixtures decouple them
@@ -16,3 +16,4 @@ Format: `YYYY-MM-DD | decision | why`. Newest last. One line each.
 2026-09-29 | Compose sim service named `simulator-api` | identical to organizers' compose, so SIM_BASE_URL is the same in both
 2026-09-29 | Postgres 17 (not 16) | image already cached on dev machines; no feature difference for us
 2026-09-29 | ESLint 9 + typescript-eslint + react-hooks for frontend lint | catches hook bugs tsc misses; also bans dangerouslySetInnerHTML/localStorage per frontend rules
+2026-09-29 | Next.js 16 App Router (React 19), client pages + standalone server; /api proxied by next.config rewrites | team preference; file-based routing; one node container replaces nginx

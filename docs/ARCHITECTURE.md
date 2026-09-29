@@ -19,7 +19,7 @@
 └──────┬───────────────────────────────┬──────────────────────────────┬──────────────┘
        │                               │                              │
   Postgres 16                   frontend :3000                Prometheus → Grafana
-  (snapshots, forecasts,        (React SPA via nginx)         (app/system/intel metrics)
+  (snapshots, forecasts,        (Next.js app, node)           (app/system/intel metrics)
    recommendations, audit)
 ```
 

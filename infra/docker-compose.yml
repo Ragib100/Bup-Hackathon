@@ -57,7 +57,7 @@ services:
     build: ../frontend
     depends_on:
       backend: { condition: service_healthy }
-    tmpfs: [/tmp, /var/cache/nginx, /var/run]
+    tmpfs: [/tmp, /app/.next/cache]  # read_only root fs; Next may write its cache here
     ports: ["3000:8080"]
     networks: [internal, public]
 

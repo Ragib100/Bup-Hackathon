@@ -1,4 +1,6 @@
-import { NavLink, Outlet } from "react-router-dom";
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { USE_MOCKS } from "../api/client";
 import { useAppState, useHealth, useLiveUpdates, useMe } from "../api/hooks";
 import { simTime } from "../lib/format";
@@ -10,7 +12,8 @@ const NAV = [
 
 const DOT = { ok: "bg-ok", degraded: "bg-watch", down: "bg-critical" } as const;
 
-export default function Layout() {
+export default function Layout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname() ?? "/";
   useLiveUpdates();
   const health = useHealth();
   const state = useAppState();
@@ -26,12 +29,15 @@ export default function Layout() {
           Fuel<span className="text-accent">Ops</span>
         </div>
         <nav className="flex flex-col gap-1">
-          {NAV.map(([to, label]) => (
-            <NavLink key={to} to={to} end={to === "/"}
-              className={({ isActive }) => `rounded px-3 py-2 text-sm ${isActive ? "bg-slate-100 font-medium text-accent" : "hover:bg-slate-50"}`}>
-              {label}
-            </NavLink>
-          ))}
+          {NAV.map(([to, label]) => {
+            const isActive = to === "/" ? pathname === "/" : pathname.startsWith(to);
+            return (
+              <Link key={to} href={to}
+                className={`rounded px-3 py-2 text-sm ${isActive ? "bg-slate-100 font-medium text-accent" : "hover:bg-slate-50"}`}>
+                {label}
+              </Link>
+            );
+          })}
         </nav>
       </aside>
 
@@ -44,7 +50,7 @@ export default function Layout() {
             </span>
             {USE_MOCKS && (
               <span className="rounded bg-watch/15 px-2 py-0.5 text-xs font-medium tracking-wide text-watch"
-                title="VITE_USE_MOCKS=true: data comes from src/mocks, not the backend">
+                title="NEXT_PUBLIC_USE_MOCKS=true: data comes from src/mocks, not the backend">
                 MOCK DATA
               </span>
             )}
@@ -61,7 +67,7 @@ export default function Layout() {
             </span>
           </div>
         </header>
-        <main className="p-6"><Outlet /></main>
+        <main className="p-6">{children}</main>
       </div>
     </div>
   );

@@ -56,7 +56,7 @@ checking something in the browser, telling a teammate they're unblocked, and any
 
 ## Stack
 Python 3.12 · uv · FastAPI · Pydantic v2 · SQLAlchemy 2 async + Alembic · PostgreSQL 17 · httpx (hand-rolled retry + breaker) · OR-Tools
-React 18 + Vite + TS · TanStack Query · Tailwind v4 · Recharts · pnpm
+Next.js 16 (App Router) + React 19 + TS · TanStack Query · Tailwind v4 · Recharts · pnpm
 Docker Compose · Prometheus · Grafana · structlog · k6 · GitHub Actions
 LLM: Claude API `claude-haiku-4-5-20251001`, template fallback always.
 

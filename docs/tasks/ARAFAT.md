@@ -7,11 +7,11 @@ Until the backend is live (RG-05), build against **mocks** that match `docs/CONT
 ---
 ### AR-01 · Frontend skeleton + mocks `[x]`
 Sessions 2 · Wave 1 · Depends: none · Unblocks: AR-02..05, SA-02
-- **Starting point:** skeleton exists (package.json with ALL deps, Vite, Tailwind, routing, `lib/types.ts`, `api/hooks.ts`, Layout, Dockerfile, nginx). Pages in `src/pages/` are stubs. Run `pnpm install && pnpm dev`. The backend MVP exists, so mocks are optional.
-- pnpm + Vite + React 18 + TS strict + Tailwind + TanStack Query + React Router + Recharts + ESLint.
-- `src/lib/types.ts` = CONTRACTS §2. `src/api/client.ts` fetch wrapper (credentials include, typed errors). `src/mocks/` realistic JSON for every endpoint; `VITE_USE_MOCKS=true` switches the source.
+- **Starting point:** skeleton exists (package.json with ALL deps, Next.js App Router, Tailwind, `lib/types.ts`, `api/hooks.ts`, Layout, Dockerfile). Pages are stubs in `src/app/**/page.tsx`. Run `pnpm install && pnpm dev`. The backend MVP exists, so mocks are optional.
+- pnpm + Next.js 16 (App Router) + React 19 + TS strict + Tailwind + TanStack Query + Recharts + ESLint.
+- `src/lib/types.ts` = CONTRACTS §2. `src/api/client.ts` fetch wrapper (credentials include, typed errors). `src/mocks/` realistic JSON for every endpoint; `NEXT_PUBLIC_USE_MOCKS=true` switches the source.
 - Layout: sidebar (Overview, Alerts, Recommendations, Decisions, Health, Chaos), top bar with tick, sim time, "SIMULATED" badge, and health dot.
-- `frontend/Dockerfile`: build stage, then `nginxinc/nginx-unprivileged` pinned. nginx proxies `/api` → `backend:8080` (SSE: buffering off).
+- `frontend/Dockerfile`: build stage, then Next standalone server as non-root `node`. `next.config.ts` rewrites `/api` → `backend:8080` (compression off for SSE).
 - Done when: `pnpm dev` shows the layout with mock data, and `pnpm lint && pnpm build` pass.
 
 ### AR-02 · Overview page `[ ]`
@@ -52,3 +52,4 @@ Sessions 1 · Wave 4 · Depends: SA-03, SA-06
 ---
 ## Log (newest last: date · task · what changed · notes for next task)
 2026-09-29 · AR-01 · types.ts synced to CONTRACTS (updated_tick, IncidentSummary, sim_invalid_response, error codes); typed mock backend in src/mocks (all endpoints, roles, REC_CHANGED/NOT_PENDING/CANNOT_CANCEL); hooks per endpoint (useApprove sends updated_tick); top bar tick/sim time/status/health; ESLint; Dockerfile --frozen-lockfile · `pnpm dev`=mocks, `pnpm dev:live`=real backend; VITE_MOCK_ROLE=viewer to test hidden buttons; pnpm via `npx pnpm@10` if not installed (Node 25 has no corepack)
+2026-09-29 · AR-01 · switched Vite → Next.js 16 App Router (React 19): pages now in src/app/(main)/**/page.tsx, /api proxied via next.config.ts rewrites (BACKEND_URL), Docker = standalone node server non-root; env vars now NEXT_PUBLIC_USE_MOCKS / NEXT_PUBLIC_MOCK_ROLE · every page needs "use client"; use next/link + usePathname/useParams, not react-router

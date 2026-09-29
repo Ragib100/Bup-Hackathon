@@ -1,12 +1,12 @@
-// In-memory mock backend, used when VITE_USE_MOCKS=true (`pnpm dev`). Follows docs/CONTRACTS.md §1,
+// In-memory mock backend, used when NEXT_PUBLIC_USE_MOCKS=true (`pnpm dev`). Follows docs/CONTRACTS.md §1,
 // including roles and error codes, so pages behave the same against the real backend.
-// Role: VITE_MOCK_ROLE=viewer|operator|admin (default operator).
+// Role: NEXT_PUBLIC_MOCK_ROLE=viewer|operator|admin (default operator).
 import { ApiError } from "../api/client";
 import type { Decision, Me, Mode, Role, StationForecast, Fuel } from "../lib/types";
 import * as data from "./data";
 
 const LATENCY_MS = 150;
-const envRole = import.meta.env.VITE_MOCK_ROLE as Role | undefined;
+const envRole = process.env.NEXT_PUBLIC_MOCK_ROLE as Role | undefined;
 
 const db = {
   me: { username: "mock-user", role: envRole ?? "operator" } as Me | null,

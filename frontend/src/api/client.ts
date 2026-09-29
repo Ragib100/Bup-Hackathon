@@ -1,8 +1,8 @@
 // Fetch wrapper for the backend. Never calls the simulator directly.
-// VITE_USE_MOCKS=true answers from src/mocks instead (shapes = docs/CONTRACTS.md).
+// NEXT_PUBLIC_USE_MOCKS=true answers from src/mocks instead (shapes = docs/CONTRACTS.md).
 import type { ErrorCode } from "../lib/types";
 
-export const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === "true";
+export const USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS === "true";
 
 export class ApiError extends Error {
   constructor(public status: number, public code: ErrorCode | string, message: string) { super(message); }
