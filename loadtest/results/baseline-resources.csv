@@ -1,30 +1,15 @@
 time,process,cpu_pct,mem_usage
-13:59:31,fuelops-simulator-1,92.27%,66.27MiB / 14.46GiB
-13:59:31,local-backend-198778,4.0%,115MiB
-13:59:39,fuelops-simulator-1,62.16%,68.92MiB / 14.46GiB
-13:59:39,local-backend-198778,13.0%,116MiB
-13:59:46,fuelops-simulator-1,58.35%,68.03MiB / 14.46GiB
-13:59:46,local-backend-198778,13.9%,117MiB
-13:59:54,fuelops-simulator-1,55.65%,67.83MiB / 14.46GiB
-13:59:54,local-backend-198778,12.0%,117MiB
-14:00:01,fuelops-simulator-1,53.52%,67.55MiB / 14.46GiB
-14:00:01,local-backend-198778,12.0%,117MiB
-14:00:08,fuelops-simulator-1,46.24%,69.98MiB / 14.46GiB
-14:00:08,local-backend-198778,21.8%,117MiB
-14:00:15,fuelops-simulator-1,50.76%,67.49MiB / 14.46GiB
-14:00:15,local-backend-198778,18.0%,117MiB
-14:00:23,fuelops-simulator-1,92.02%,67.08MiB / 14.46GiB
-14:00:23,local-backend-198778,66.0%,118MiB
-14:00:31,fuelops-simulator-1,67.75%,68.03MiB / 14.46GiB
-14:00:31,local-backend-198778,31.0%,118MiB
-14:00:38,fuelops-simulator-1,75.04%,69.6MiB / 14.46GiB
-14:00:38,local-backend-198778,38.6%,118MiB
-14:00:46,fuelops-simulator-1,62.78%,68.15MiB / 14.46GiB
-14:00:46,local-backend-198778,27.0%,118MiB
-14:00:53,fuelops-simulator-1,54.77%,68.21MiB / 14.46GiB
-14:00:53,local-backend-198778,27.0%,119MiB
-14:01:00,fuelops-simulator-1,60.42%,69.83MiB / 14.46GiB
-14:01:00,local-backend-198778,38.0%,119MiB
-14:01:08,fuelops-simulator-1,78.74%,68.15MiB / 14.46GiB
-14:01:08,local-backend-198778,29.0%,121MiB
-14:01:15,fuelops-simulator-1,59.07%,69.98MiB / 14.46GiB
+14:09:47,fuelops-simulator-1,65.35%,68.68MiB / 14.46GiB
+14:09:47,local-backend-208879,16.0%,136MiB
+14:09:54,fuelops-simulator-1,54.89%,69.88MiB / 14.46GiB
+14:09:54,local-backend-208879,19.0%,136MiB
+14:10:02,fuelops-simulator-1,73.33%,76.89MiB / 14.46GiB
+14:10:02,local-backend-208879,31.0%,136MiB
+14:10:09,fuelops-simulator-1,67.11%,69.55MiB / 14.46GiB
+14:10:09,local-backend-208879,30.0%,136MiB
+14:10:16,fuelops-simulator-1,62.67%,69.36MiB / 14.46GiB
+14:10:16,local-backend-208879,39.0%,137MiB
+14:10:24,fuelops-simulator-1,71.03%,70.07MiB / 14.46GiB
+14:10:24,local-backend-208879,44.0%,139MiB
+14:10:31,fuelops-simulator-1,71.23%,69.8MiB / 14.46GiB
+14:10:31,local-backend-208879,43.0%,139MiB

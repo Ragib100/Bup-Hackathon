@@ -2,7 +2,7 @@
 # Load test runner (SA-07). Evidence goes to loadtest/results/ (committed).
 #   loadtest/run.sh baseline     normal run
 #   loadtest/run.sh latency      same run with the sim `latency` fault (delay_ms=500) injected via OUR chaos API
-# Needs: the app running, k6 installed. Env: BASE (default http://localhost:3000), DELAY_MS (default 500).
+# Needs: the app running, k6 installed. Env: BASE (default http://localhost:3000), DELAY_MS (default 500), STAGE (default 30s).
 # Docker (`make up`): creates/refreshes a `loadtest` viewer with a fresh random password each run (never stored).
 # Local backend without DB (no CLI users): LT_USER=admin BASE=http://localhost:8080 (password from .env).
 set -euo pipefail
@@ -66,7 +66,7 @@ STATS_PID=$!
 
 # 4. the test (thresholds failing makes k6 exit 99; keep going so evidence is saved)
 set +e
-BASE=$BASE RUN=$RUN LT_USER=$LT_USER LT_PASSWORD=$LT_PASSWORD k6 run loadtest/decision.js
+STAGE=${STAGE:-30s} BASE=$BASE RUN=$RUN LT_USER=$LT_USER LT_PASSWORD=$LT_PASSWORD k6 run loadtest/decision.js
 K6_EXIT=$?
 set -e
 echo "k6 exit $K6_EXIT · evidence: $OUT/$RUN-summary.{txt,json}, $OUT/$RUN-resources.csv"

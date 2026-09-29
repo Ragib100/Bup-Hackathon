@@ -8,6 +8,7 @@ import { textSummary } from "https://jslib.k6.io/k6-summary/0.1.0/index.js";
 
 const BASE = __ENV.BASE || "http://localhost:3000";
 const RUN = __ENV.RUN || "baseline";
+const STAGE = __ENV.STAGE || "30s"; // STAGE=10s for a quick run
 const ENDPOINTS = ["/api/state", "/api/recommendations", "/api/health"];
 
 export const options = {
@@ -16,11 +17,11 @@ export const options = {
       executor: "ramping-vus",
       startVUs: 1,
       stages: [
-        { duration: "30s", target: 10 },
-        { duration: "30s", target: 50 },
-        { duration: "30s", target: 100 },
-        { duration: "30s", target: 100 },
-        { duration: "15s", target: 0 },
+        { duration: STAGE, target: 10 },
+        { duration: STAGE, target: 50 },
+        { duration: STAGE, target: 100 },
+        { duration: STAGE, target: 100 },
+        { duration: "5s", target: 0 },
       ],
       gracefulRampDown: "10s",
     },
