@@ -28,6 +28,7 @@ class Store:
         self.decisions: deque[Decision] = deque(maxlen=500)
         self.first_seen_supply: dict[str, float] = {}
         self.fallbacks: dict[str, int] = {}
+        self.rec_last_proposed: dict[int, tuple[int, float]] = {}  # rec id → (tick, monotonic s) last planned
         self.last_pipeline_ms: float | None = None
         self._ids = {"alert": 0, "rec": 0, "decision": 0}
         self.incident: IncidentSummary | None = None  # cached; regenerated when active alert ids change

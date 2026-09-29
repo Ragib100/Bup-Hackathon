@@ -33,8 +33,8 @@ def make_explainer(store: Store) -> LLMExplainer:
     if llm is not None and llm[0] == "gemini":
         _, key, model = llm
         return LLMExplainer("", model, per_minute=settings.gemini_max_per_minute, on_fallback=store.record_fallback,
-                            async_client=GeminiAsync(key, settings.llm_timeout_s),
-                            sync_client=GeminiSync(key, settings.llm_timeout_s))
+                            async_client=GeminiAsync(key, settings.gemini_timeout_s),
+                            sync_client=GeminiSync(key, settings.gemini_timeout_s))
     key, model = (llm[1], llm[2]) if llm else ("", settings.llm_model)
     return LLMExplainer(key, model, settings.llm_timeout_s, settings.llm_max_per_minute,
                         on_fallback=store.record_fallback)

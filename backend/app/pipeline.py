@@ -17,7 +17,8 @@ from app.decisions.service import DecisionError, DecisionService
 from app.intel.detect import AlertIn, detect
 from app.intel.explain import explain, get_explainer, summarize_incident
 from app.intel.forecast import Forecast, forecast
-from app.intel.greedy import RecommendationIn, plan
+from app.intel.greedy import RecommendationIn
+from app.intel.optimize import plan
 from app.intel.risk import Risk, assess_risk
 from app.obs import metrics
 from app.obs.logging import log
@@ -30,6 +31,10 @@ from app.state.store import Store
 POLL_INTERVAL_S = 2.0
 LIVE_REFRESH_S = 10.0  # with SSE up, ticks wake us; this only catches changes while PAUSED
 SYS_DEGRADED, SYS_INVALID = "sys:sim_degraded", "sys:sim_invalid_response"
+
+
+REC_GRACE_TICKS = 8  # a card stays at least 8 ticks (2 sim hours) after the planner last proposed it …
+REC_GRACE_S = 60.0  # … and at least 60 real seconds, so an operator can read it at any sim speed
 
 
 def _materially_changed(cur: Recommendation, new: RecommendationIn) -> bool:
@@ -250,6 +255,19 @@ class Engine:
         if self.repo is not None:
             await self.repo.flush(self.store)
 
+    def _should_expire(self, rec: Recommendation, tick: int, now_s: float) -> bool:
+        """The planner can skip a pair for a tick (risk near a threshold, depot capacity taken by a more urgent
+        station). At sim speed that made cards blink in and out. Keep a card for a grace period after it was
+        last proposed; drop it at once only when the station no longer needs fuel (risk back to ok).
+        Approving a kept card is safe: approve re-checks against the live world first."""
+        risk = self.store.risks.get((rec.station_id, rec.fuel))
+        if risk is None or risk.level == "ok":
+            return True
+        last_tick, last_s = self.store.rec_last_proposed.get(rec.id, (rec.updated_tick, now_s))
+        if tick < last_tick:  # sim reset
+            return True
+        return tick - last_tick >= REC_GRACE_TICKS and now_s - last_s >= REC_GRACE_S
+
     def _merge_recommendations(self, tick: int, planned: list[RecommendationIn]) -> None:
         """One pending recommendation per (station, fuel): refreshed in place each tick (stable id for
         the operator), expired as soon as the planner no longer needs it."""
@@ -283,9 +301,20 @@ class Engine:
                 rec = Recommendation(id=store.next_id("rec"), tick=tick, updated_tick=tick, **fields)
                 store.recommendations[rec.id] = rec
                 store.publish("recommendation.created", {"id": rec.id})
+        now_s = time.monotonic()
+        for key in keep:
+            if key in pending:
+                store.rec_last_proposed[pending[key].id] = (tick, now_s)
+        for rec in store.recommendations.values():
+            if rec.status == "pending" and (rec.station_id, rec.fuel) in keep:
+                store.rec_last_proposed.setdefault(rec.id, (tick, now_s))
         for key, rec in pending.items():
-            if key not in keep:
+            if key not in keep and self._should_expire(rec, tick, now_s):
                 rec.status = "expired"
+                store.rec_last_proposed.pop(rec.id, None)
+        if len(store.rec_last_proposed) > 1000:  # approved/rejected ones never come back
+            live = {r.id for r in store.recommendations.values() if r.status == "pending"}
+            store.rec_last_proposed = {i: v for i, v in store.rec_last_proposed.items() if i in live}
         if len(store.recommendations) > 500:
             for rid in sorted(store.recommendations)[:100]:
                 if store.recommendations[rid].status != "pending":

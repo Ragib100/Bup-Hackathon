@@ -26,6 +26,7 @@ DB_UP = Gauge("database_up", "1 if the last database write succeeded")
 
 # --- intelligence -------------------------------------------------------------------------
 FORECAST_MAE = Gauge("forecast_mae", "Mean absolute error of last tick's 1-step forecast (L/tick)")
+FORECAST_MODEL = Gauge("forecast_model_info", "Forecast model in use (value 1)", ["version"])
 FORECAST_MAPE = Gauge("forecast_mape", "Mean absolute % error of last tick's 1-step forecast")
 REC_CONFIDENCE = Histogram("recommendation_confidence", "Confidence of new/refreshed recommendations",
                            buckets=(0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0))
@@ -50,6 +51,7 @@ BREAKER_VALUE = {"closed": 0, "half_open": 1, "open": 2}
 _ID_PATHS = [(re.compile(r"^/v1/(depots|stations)/[^/]+$"), r"/v1/\1/{id}"),
              (re.compile(r"^/v1/allocations/\d+/cancel$"), "/v1/allocations/{id}/cancel")]
 _predictions: dict[tuple[str, str, int], float] = {}  # (station, fuel, tick) → predicted L for that tick
+last_mae: float | None = None  # latest 1-step MAE (L/tick), also shown on the station page
 
 
 def setup_metrics(app: FastAPI) -> None:
@@ -98,12 +100,17 @@ def observe_forecast(snap: "Snapshot", fcs: "dict[tuple[str, str], Forecast]") -
             errors.append(abs(row.demand_liters - pred))
             if row.demand_liters > 0:
                 pct.append(abs(row.demand_liters - pred) / row.demand_liters)
+    global last_mae
     if errors:
-        FORECAST_MAE.set(sum(errors) / len(errors))
+        last_mae = round(sum(errors) / len(errors), 1)
+        FORECAST_MAE.set(last_mae)
     if pct:
         FORECAST_MAPE.set(100 * sum(pct) / len(pct))
     if len(_predictions) > 5000:  # ticks we never saw (e.g. after a reset)
         _predictions.clear()
+    versions = {fc.model for fc in fcs.values()}
+    for v in versions:
+        FORECAST_MODEL.labels(v).set(1)
     for (sid, fuel), fc in fcs.items():
         if fc.mean:
             _predictions[(sid, fuel, snap.tick)] = fc.mean[0]  # mean[0] is demand row T (RS-02)

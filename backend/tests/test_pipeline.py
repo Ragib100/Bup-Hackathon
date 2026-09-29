@@ -127,3 +127,26 @@ async def test_updated_tick_moves_only_when_the_shipment_changes() -> None:
     assert rec.updated_tick == first and rec.quantity == base.quantity + 100  # refreshed, same version
     engine._merge_recommendations(first + 2, [replace(base, route_id="route-other")])
     assert rec.updated_tick == first + 2
+
+
+async def test_card_survives_a_skipped_tick_but_goes_when_no_longer_needed(monkeypatch: Any) -> None:
+    """Regression: a rec used to expire the first tick the planner skipped it, so cards blinked at sim speed."""
+    import app.pipeline as p
+
+    engine, store, client = make()
+    for st in client.next.stations:
+        for f in st.inventory:
+            st.inventory[f] = 0.05 * st.capacity[f]
+    await engine.run_once()
+    rec = next(r for r in store.recommendations.values() if r.status == "pending")
+    tick = client.next.tick
+
+    other = next(r for r in store.recommendations.values() if r.status == "pending" and r.id != rec.id)
+    store.risks[(other.station_id, other.fuel)].level = "ok"  # need gone (e.g. supply arrived): drop at once
+
+    engine._merge_recommendations(tick + 1, [])  # planner skipped every pair for one tick
+    assert rec.status == "pending" and other.status == "expired"
+
+    monkeypatch.setattr(p, "REC_GRACE_S", 0.0)
+    engine._merge_recommendations(tick + p.REC_GRACE_TICKS, [])  # skipped for the whole grace period
+    assert rec.status == "expired"

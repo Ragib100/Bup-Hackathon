@@ -1,0 +1,27 @@
+{
+  "version": "residual-1",
+  "kind": "ewma hour-of-day residual on top of baseline-2",
+  "params": {
+    "alpha": 0.3,
+    "shrink_k": 1.0,
+    "z": 2.0
+  },
+  "trained_at": "2026-09-29T07:49:41+00:00",
+  "trained_on": [
+    "tests/fixtures/baseline.json",
+    "tests/fixtures/spike.json",
+    "reshaped(baseline)"
+  ],
+  "horizon_mae_l_per_tick": {
+    "baseline_model": {
+      "baseline": 4.23,
+      "spike": 4.36,
+      "reshaped": 16.87
+    },
+    "with_residual": {
+      "baseline": 4.25,
+      "spike": 4.38,
+      "reshaped": 10.95
+    }
+  }
+}

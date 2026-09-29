@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from app.api.deps import Admin, Operator, rate_limit, reader
 from app.decisions.service import DecisionError
 from app.intel.explain import summarize_incident
-from app.intel.forecast import VERSION as FORECAST_VERSION
+from app.obs import metrics
 from app.obs.requests import RequestStats
 from app.schemas import Alert, ApproveBody, Decision, IncidentSummary, ModeBody, Recommendation, RejectBody
 from app.sim.client import SimError
@@ -121,8 +121,8 @@ async def station_forecast(request: Request, station_id: str, fuel: str = Query(
         "forecast": [{"tick": t, "mean": m, "lo": max(m - 1.28 * sd, 0), "hi": m + 1.28 * sd}
                      for t, m, sd in zip(rows_ahead, fc.mean, fc.std, strict=True)],
         "projection": [{"tick": t + 1, "inventory": v} for t, v in zip(rows_ahead, risk.projected, strict=True)],
-        "model": {"source": "model" if fc.source == "model" else "baseline", "version": FORECAST_VERSION,
-                  "mae": None},
+        "model": {"source": "model" if "+" in fc.model else "baseline", "version": fc.model,
+                  "mae": metrics.last_mae},
         "risk": {k: v for k, v in asdict(risk).items() if k != "projected"},
     }
 

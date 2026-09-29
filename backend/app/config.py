@@ -41,10 +41,13 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     llm_model: str = "claude-haiku-4-5"
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.8-flash"
     llm_timeout_s: float = 5.0
     llm_max_per_minute: int = 20
+    # Planner (RS-06): greedy won the benchmark (docs/results/optimizer.md); "lp" = OR-Tools with greedy fallback.
+    planner: Literal["greedy", "lp"] = "greedy"
     gemini_max_per_minute: int = 8  # free tier allows ~10 requests/min; stay under it
+    gemini_timeout_s: float = 20.0  # free tier measured 3–9 s; calls run in the background, never on the tick path
 
     @property
     def llm(self) -> tuple[str, str, str] | None:

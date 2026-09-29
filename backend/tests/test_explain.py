@@ -140,7 +140,7 @@ def gemini(handler: Any) -> tuple[ex.LLMExplainer, list[str]]:
     from app.intel.llm_gemini import GeminiAsync, GeminiSync
 
     fallbacks: list[str] = []
-    llm = ex.LLMExplainer("", "gemini-2.5-flash", on_fallback=fallbacks.append,
+    llm = ex.LLMExplainer("", "gemini-3.8-flash", on_fallback=fallbacks.append,
                           async_client=GeminiAsync("test-key", 5, transport=httpx.MockTransport(handler)),
                           sync_client=GeminiSync("test-key", 5, transport=httpx.MockTransport(handler)))
     return llm, fallbacks
@@ -163,7 +163,7 @@ async def test_gemini_text_replaces_template_and_key_stays_out_of_the_url() -> N
     await settle(llm)
     assert r.explanation_source == "llm" and "Mirpur" in r.explanation and not fallbacks
     req = seen[0]
-    assert req.url.path == "/v1beta/models/gemini-2.5-flash:generateContent"
+    assert req.url.path == "/v1beta/models/gemini-3.8-flash:generateContent"
     assert req.headers["x-goog-api-key"] == "test-key" and "test-key" not in str(req.url)
     body = json.loads(req.content)
     assert "never invent" in body["systemInstruction"]["parts"][0]["text"]
@@ -196,13 +196,14 @@ def test_gemini_timeout_falls_back_in_incident_summary() -> None:
 def test_provider_choice(monkeypatch: pytest.MonkeyPatch) -> None:
     from app.config import Settings
 
-    base = {"POSTGRES_PASSWORD": "", "ANTHROPIC_API_KEY": "", "GEMINI_API_KEY": "", "LLM_PROVIDER": "auto"}
+    base = {"POSTGRES_PASSWORD": "", "ANTHROPIC_API_KEY": "", "GEMINI_API_KEY": "", "LLM_PROVIDER": "auto",
+            "GEMINI_MODEL": "gemini-3.8-flash"}  # independent of the developer's own .env
     for k, v in base.items():
         monkeypatch.setenv(k, v)
     assert Settings().llm is None
     monkeypatch.setenv("GEMINI_API_KEY", "g")
-    assert Settings().llm == ("gemini", "g", "gemini-2.5-flash")
+    assert Settings().llm == ("gemini", "g", "gemini-3.8-flash")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "a")
     assert Settings().llm is not None and Settings().llm[0] == "anthropic"  # type: ignore[index]
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
-    assert Settings().llm == ("gemini", "g", "gemini-2.5-flash")
+    assert Settings().llm == ("gemini", "g", "gemini-3.8-flash")

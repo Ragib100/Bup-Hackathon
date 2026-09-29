@@ -40,6 +40,7 @@
 Vars `x[route,fuel] ≥ 0`. Minimize Σ weighted projected shortfall at t+transit + small transport cost (transit_ticks).
 Constraints: x ≤ max_shipment (split if larger); Σ per depot ≤ dispatch_capacity − pending; ≤ depot inventory − reserve for known upcoming need; station inv + in-transit + x ≤ capacity; route AVAILABLE; station OPEN.
 Greedy fallback: sort station×fuel by hours-to-stockout, ship min(need, caps) from the nearest AVAILABLE route.
+**Default = greedy** (`PLANNER=greedy`): it won `docs/results/optimizer.md` (equal in baseline/crisis, better under stress: urgent-first beats spreading scarce capacity). `PLANNER=lp` runs the LP (`intel/optimize.py`, GLOP, 2 s) with greedy as the counted fallback.
 
 **Depot status policy** (used by greedy and LP):
 - `OPEN` → full `dispatch_capacity_per_tick`.
