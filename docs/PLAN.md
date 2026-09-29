@@ -20,7 +20,7 @@ Checkboxes live **only** in each member's file (`docs/tasks/<NAME>.md`). This pa
 | 4 Harden | SA-07 | RG-07 | RS-07 | AR-07 |
 | 5 Prove | TM-01..04 (whole team) | | | |
 
-Critical path (do these fast): **RG-01 → RG-02 → RG-04 → RG-05 → RG-06**. If Ragib is blocked, others help here.
+Critical path (do these fast): **RG-01 → RG-02 → RG-04 → RG-05 → RG-06**. RG-04 also needs **RG-03** (which needs SA-01's Postgres), and RG-06 also needs **RS-01 → RS-04** and **SA-03**. If Ragib is blocked, others help here.
 Waiting on someone? Work on the next task that isn't blocked, or build against mocks/fixtures.
 
 ## Team tasks (Wave 5)

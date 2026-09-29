@@ -10,8 +10,9 @@ Frontend (Arafat) builds against these shapes using mocks. Backend (Ragib/Saif) 
 | GET /api/state | viewer | `State` |
 | GET /api/stations/{id}/forecast?fuel=DIESEL | viewer | `StationForecast` |
 | GET /api/alerts?active=true | viewer | `Alert[]` |
+| GET /api/incidents/summary | viewer | `IncidentSummary` |
 | GET /api/recommendations?status=pending | viewer | `Recommendation[]` |
-| POST /api/recommendations/{id}/approve | operator | `Decision` |
+| POST /api/recommendations/{id}/approve `{updated_tick?}` | operator | `Decision` |
 | POST /api/recommendations/{id}/reject `{reason}` | operator | `Decision` |
 | GET /api/decisions?limit=50 | viewer | `Decision[]` |
 | POST /api/allocations/{id}/cancel | operator | `Decision` |
@@ -23,7 +24,10 @@ Frontend (Arafat) builds against these shapes using mocks. Backend (Ragib/Saif) 
 | GET /api/stream (SSE) | viewer | events below |
 | GET /metrics | internal | Prometheus text |
 
-Errors: `{"error":{"code":"UPPER_SNAKE","message":"..."}}` with the correct HTTP status (400/401/403/404/409/503).
+Errors: `{"error":{"code":"UPPER_SNAKE","message":"..."}}` with the correct HTTP status (401/403/404/409/422/429/503).
+- **Every** error uses this shape, including FastAPI's own: exception handlers in `main.py` map `RequestValidationError` → 422 `VALIDATION_ERROR` and `HTTPException` → its status with code `HTTP_<status>` (FastAPI's default `{"detail":…}` must never reach the UI).
+- Codes the UI must handle: `NOT_FOUND` · `NOT_PENDING` (rec already approved/rejected/expired) · `REC_CHANGED` (approve sent an old `updated_tick`: refetch and show the new version) · `NO_DATA` (no snapshot yet) · `SIM_UNAVAILABLE` · `VALIDATION_ERROR` · `UNAUTHORIZED` · `FORBIDDEN` · `RATE_LIMITED`.
+- Approve when the **sim** rejects the allocation (409 ROUTE_DISRUPTED etc.) still returns 200 with a `Decision` whose `error_code` holds the sim code and whose recommendation becomes `failed`. Show it; it's not an API error.
 SSE events (payload is small; the UI then re-fetches): `state.updated {tick}` · `alert.created {id}` · `recommendation.created {id}` · `decision.updated {id}` · `health.changed {status}`.
 
 ## 2. Types (TypeScript notation; Python mirrors with Pydantic)
@@ -38,7 +42,7 @@ type Health = {
   stale: boolean; breaker: "closed" | "open" | "half_open";
 };
 type State = {
-  tick: number; sim_time: string; stale: boolean; degraded: boolean; updated_at: string;
+  tick: number; sim_time: string; sim_status: string /* PAUSED | RUNNING */; stale: boolean; degraded: boolean; updated_at: string;
   depots: SimDepot[]; stations: StationView[]; routes: SimRoute[];
   supply_arrivals: SimSupplyArrival[]; events: SimEvent[]; metrics: SimMetrics;
   in_transit: SimAllocation[];
@@ -57,12 +61,17 @@ type StationForecast = {
 type Alert = {
   id: number; tick: number; created_at: string; resolved_at: string | null;
   type: "stockout_risk"|"demand_spike"|"supply_delay"|"supply_shortfall"|"route_disrupted"
-      |"station_outage"|"depot_constrained"|"sim_degraded"|"data_stale";
+      |"station_outage"|"depot_constrained"|"sim_degraded"|"sim_invalid_response"|"data_stale";
   severity: "info" | "warning" | "critical";
   station_id?: string; depot_id?: string; route_id?: string; fuel?: Fuel; message: string;
 };
+type IncidentSummary = {           // GenAI summary of the active alerts (SA-05), generated off the tick path
+  tick: number; alert_ids: number[]; text: string; source: "llm" | "template"; generated_at: string;
+};
+// One pending Recommendation per (station, fuel): refreshed in place each tick (same id, new updated_tick),
+// "expired" once the planner stops proposing it. "approved" = submit in progress (frozen, retried with the same key).
 type Recommendation = {
-  id: number; tick: number; created_at: string;
+  id: number; tick: number; updated_tick: number; created_at: string;
   status: "pending"|"approved"|"rejected"|"submitted"|"failed"|"expired";
   station_id: string; depot_id: string; route_id: string; fuel: Fuel; quantity: number;
   reason: string;                                  // one line, e.g. "Diesel stockout in 6.2h"
@@ -85,13 +94,37 @@ type Decision = {
 ```
 
 ## 3. Python intel interfaces (`backend/app/intel/`, pure functions)
+These match the code on `main`. Each type lives next to the function that returns it; change a type only together with its callers (`pipeline.py`, `state/store.py`).
 ```python
-# Snapshot lives in app/sim/models.py (owner Ragib). Fields: tick, sim_time, stale,
-# depots, stations, routes, supply_arrivals, events, allocations, demand_history.
-def forecast(snap: Snapshot, horizon: int = 16) -> dict[tuple[str, Fuel], Forecast]  # Forecast(mean, std, source, version)
-def assess_risk(snap: Snapshot, fc: dict) -> list[Risk]     # Risk(station_id, fuel, hours_to_stockout, p_stockout, level, projected)
-def detect(prev: Snapshot | None, snap: Snapshot, fc: dict) -> list[AlertIn]
-def plan(snap: Snapshot, risks: list[Risk], fc: dict) -> list[RecommendationIn]  # LP with greedy fallback, never raises
-def explain(rec: RecommendationIn, snap: Snapshot) -> tuple[str, Literal["llm", "template"]]  # owner Saif
+# app/sim/models.py (Ragib). Lenient: fuels/statuses are plain str. Fields: stale, instance(tick, sim_time,
+# tick_minutes, status), regions, depots, stations, routes, supply_arrivals, events, allocations,
+# demand_history, metrics. Helpers: .tick, .depot(id), .station(id), .route(id), .region_factor(id), .arrival_tick(alloc)
+Key = tuple[str, str]  # (station_id, fuel)
+
+# intel/forecast.py (Rashed)
+@dataclass class Forecast: mean: list[float]; std: list[float]   # L per tick, index 0 = next tick
+                           source: str  # "profile" | "recent" | "none"   calibration: float = 1.0
+def forecast(snap: Snapshot, horizon: int = 32) -> dict[Key, Forecast]
+
+# intel/risk.py (Rashed)
+@dataclass class Risk: station_id; fuel; inventory; capacity; inbound; expected_demand;
+                       hours_to_stockout: float | None; p_stockout: float; level: str; projected: list[float]
+def assess_risk(snap: Snapshot, fcs: dict[Key, Forecast]) -> list[Risk]
+
+# intel/detect.py (Rashed). Returns the conditions that are true NOW, each with a stable `key`.
+# It does not dedupe or resolve: Store.sync_alerts() opens new keys and resolves keys that disappeared.
+@dataclass class AlertIn: key; type; severity; message; station_id=None; depot_id=None; route_id=None; fuel=None
+def detect(snap: Snapshot, risks: list[Risk], fcs: dict[Key, Forecast],
+           first_seen_supply: dict[str, float]) -> list[AlertIn]
+
+# intel/greedy.py (Rashed); intel/optimize.py has the SAME signature and falls back to greedy. Never raises.
+@dataclass class RecommendationIn: station_id; depot_id; route_id; fuel; quantity; reason; signals;
+    constraints; impact; confidence; alternatives=[]; engine="greedy"; binding=""; transit_ticks=0
+def plan(snap: Snapshot, risks: list[Risk], fcs: dict[Key, Forecast]) -> list[RecommendationIn]
+
+# intel/explain.py (Saif). Must return instantly: template now, LLM text filled in later (cached).
+def explain(rec: RecommendationIn, snap: Snapshot) -> tuple[str, Literal["llm", "template"]]
+def summarize_incident(alerts: list[Alert], snap: Snapshot) -> tuple[str, Literal["llm", "template"]]
 ```
-Pipeline, called once per tick by `app/pipeline.py` (owner Ragib): snapshot → forecast → assess_risk → detect → plan → explain → save → SSE.
+Pipeline (`app/pipeline.py`, Ragib), woken by each SSE tick and a polling timer (ticks that arrive while it runs are merged into one run):
+snapshot → forecast → assess_risk → detect → sync_alerts → plan → merge recommendations → explain → publish SSE.

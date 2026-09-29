@@ -5,8 +5,8 @@ Total: 7 tasks · 10 sessions. `[ ]` = todo, `[~]` = in progress, `[x]` = merged
 
 ---
 ### SA-01 · Infra base + Makefile `[ ]`
-Sessions 1 · Wave 1 · Depends: none · Unblocks: SA-02, everyone's local sim
-- **Starting point:** `infra/docker-compose.yml` (sim, backend, frontend), `Makefile`, and Prometheus/Grafana config files exist. Add postgres, prometheus, and grafana services; verify `make up`.
+Sessions 1 · Wave 1 · Depends: none · Unblocks: SA-02, RG-03 (needs Postgres), everyone's local sim
+- **Starting point:** `infra/docker-compose.yml` (sim, backend, frontend), `Makefile`, and Prometheus/Grafana config files exist. Add postgres, prometheus, and grafana services here in SA-01 (fix the compose comment that says SA-02 adds Postgres); verify `make up`.
 - `infra/docker-compose.yml`: simulator (pinned 1.0.0), postgres:16-alpine (volume, healthcheck, internal only), prometheus, grafana (pinned tags, `env_file: ../.env`). Networks: `internal` + `public`.
 - `Makefile` at the root with simple commands: `make up`, `make down`, `make logs`, `make sim-run`, `make sim-pause`, `make sim-reset`, `make test`, `make lint`.
 - Done when: `make up`, then `curl localhost:8000/v1/health` returns ok, and Grafana opens on :3001.
@@ -16,6 +16,7 @@ Sessions 2 · Wave 2 · Depends: SA-01, RG-01, AR-01
 - **Starting point:** basic `.github/workflows/ci.yml` exists; add the security scans + release.yml.
 - Add backend + frontend to compose (`depends_on: service_healthy`, `read_only`, tmpfs, non-root). Only frontend :3000, grafana :3001, and sim :8000 are published.
 - `.github/workflows/ci.yml`: backend (ruff, mypy, pytest unit), frontend (lint, build), docker build of both, gitleaks, pip-audit, pnpm audit (high), trivy image scan (critical fails the build).
+- CI **deploy + health-check** job (the brief's Source → Build → Test → Package → **Deploy → Health check**): after the docker builds, `cp .env.example .env` with throwaway CI secrets, `docker compose -f infra/docker-compose.yml --profile sim up -d --wait`, then `curl -f localhost:3000/api/health` and `curl -f localhost:8000/v1/health`, and `docker compose logs` on failure.
 - `.github/workflows/release.yml` (on tag `v*`): build + push images to GHCR with the version tag, so a rollback means redeploying the previous tag.
 - Done when: `make up` runs the full stack, and a PR shows green CI.
 
@@ -33,17 +34,18 @@ Sessions 2 · Wave 3 · Depends: RG-04
 
 ### SA-05 · GenAI explanations `[ ]`
 Sessions 1 · Wave 3 · Depends: RS-04
-- `intel/explain.py`: Claude API (`LLM_MODEL`, anthropic SDK) with a 5s timeout. The prompt gets structured facts only (reason, signals, constraints, impact) and returns ≤ 3 sentences for an operator. Also `summarize_incident(alerts, snap)` for the alerts page. No key or error means a deterministic template (`source="template"`) + `record_fallback("llm")`. Cache by recommendation id.
+- `intel/explain.py`: Claude API (`LLM_MODEL`, anthropic SDK) with a 5s timeout. The prompt gets structured facts only (reason, signals, constraints, impact) and returns ≤ 3 sentences for an operator. Also `summarize_incident(alerts, snap)`, served by Ragib's `GET /api/incidents/summary` (CONTRACTS `IncidentSummary`) and shown on the alerts page. No key or error means a deterministic template (`source="template"`) + `record_fallback("llm")`.
+- **Never block the tick loop:** `explain()` returns the template immediately and starts the LLM call in the background; the result is cached by (recommendation id, `updated_tick`), then `state.updated` is published so the UI refetches. `summarize_incident` is cached by the set of active alert ids.
 - Done when: it works with and without `ANTHROPIC_API_KEY`, and tests cover the template path.
 
 ### SA-06 · Chaos API `[ ]`
 Sessions 1 · Wave 3 · Depends: SA-03
-- `app/chaos/`: admin-only `/api/chaos/event|fault|clear` → proxies to sim `/admin/*` with validated bodies (Pydantic enums from SIMULATOR.md). Every call is written to audit_log. Add `scripts/demo_crisis.sh` running the PLAN.md crisis script via curl.
+- `app/chaos/`: admin-only `/api/chaos/event|fault|clear` → proxies to sim `/admin/*` with validated bodies (Pydantic enums from SIMULATOR.md). Every call is written to audit_log. Add `infra/scripts/demo_crisis.sh` running the PLAN.md crisis script via curl.
 - Done when: an admin can inject each of the 6 event types + 5 faults, and a viewer gets 403.
 
 ### SA-07 · Load test `[ ]`
-Sessions 1 · Wave 4 · Depends: RG-05
-- `loadtest/decision.js` (k6): scenarios `/api/state`, `/api/recommendations`, `/api/health`. Ramp 1 → 10 → 50 → 100 VUs, 30s stages. Thresholds p95 < 300ms, errors < 1%. Second run with sim `latency` fault active.
+Sessions 1 · Wave 4 · Depends: RG-05, SA-03 (endpoints need a login cookie)
+- `loadtest/decision.js` (k6): log in **once** in `setup()` (login is rate-limited to 5/min) with a `viewer` user from env, and pass the cookie to every VU. Scenarios `/api/state`, `/api/recommendations`, `/api/health`. Ramp 1 → 10 → 50 → 100 VUs, 30s stages. Thresholds p95 < 300ms, errors < 1%. Second run with sim `latency` fault active.
 - `loadtest/RESULTS.md`: avg/p50/p95/p99, RPS, error rate, max VUs, CPU/mem (Grafana screenshot), the bottleneck found, and what we changed.
 - Done when: RESULTS.md is committed with real numbers from both runs.
 

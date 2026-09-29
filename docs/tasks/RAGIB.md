@@ -1,5 +1,5 @@
 # Ragib · Backend core & simulator integration
-Owns: `backend/app/{main.py,config.py,pipeline.py,sim/,state/,db/,decisions/,api/routes_*.py}` (not `routes_auth.py`)
+Owns: `backend/app/{main.py,config.py,pipeline.py,schemas.py,sim/,state/,db/,decisions/,api/routes.py}`, `backend/{Dockerfile,alembic/,alembic.ini,uv.lock}`, `backend/tests/{conftest.py,test_client.py,test_api.py,test_integration_sim.py,integration/}` (not `routes_auth.py`/`deps.py`: Saif)
 Start a task: open Claude in the repo folder and type **`I am Ragib. Do RG-01.`**
 Total: 7 tasks · 10 sessions. `[ ]` = todo, `[~]` = in progress, `[x]` = merged to main.
 
@@ -7,7 +7,7 @@ Total: 7 tasks · 10 sessions. `[ ]` = todo, `[~]` = in progress, `[x]` = merged
 ### RG-01 · Backend skeleton `[ ]`
 Sessions 1 · Wave 1 · Depends: none · Unblocks: RG-02, RG-03, SA-02
 - **Starting point:** skeleton already exists (main.py, config.py, obs/logging.py, Dockerfile, pyproject with ALL deps). Run `uv lock && uv sync`, make `uv run pytest` + ruff pass, fix anything broken.
-- uv project in `backend/` (py3.12): fastapi, uvicorn, pydantic-settings, structlog, httpx; dev: pytest, pytest-asyncio, respx, ruff, mypy.
+- uv project in `backend/` (py3.12): fastapi, uvicorn, pydantic-settings, structlog, httpx; dev: pytest, pytest-asyncio, ruff, mypy (tests mock HTTP with `httpx.MockTransport`, no respx). Commit `uv.lock`: only this task creates it.
 - `app/main.py` app factory + lifespan, `app/config.py` (all env from `.env.example`), `app/obs/logging.py` JSON structlog, `GET /api/health` (simple ok for now).
 - `backend/Dockerfile`: multi-stage, non-root user, `HEALTHCHECK`, port 8080.
 - ruff + mypy + pytest config in `pyproject.toml`, and one smoke test.
@@ -19,11 +19,12 @@ Sessions 2 · Wave 1 · Depends: RG-01 · Unblocks: RG-04, RS-02
 - `app/sim/models.py`: Pydantic models for every sim payload + `Fuel` StrEnum + `Snapshot` (see CONTRACTS §3).
 - `app/sim/client.py`: one method per /v1 endpoint; timeout 3s; tenacity retry (3×, exp backoff + jitter) on 503/timeout only; circuit breaker (open after 5 fails, half-open after 15s); parses both error shapes; sets `stale` from `X-Simulator-Stale`; raises typed errors (`SimUnavailable`, `SimDomainError(code)`).
 - `build_snapshot()` gathers everything in parallel (asyncio.gather). demand-history uses `limit=1200` (~100 ticks).
-- Tests with respx: success, 503 retry, breaker opens, stale header, 409 parsing.
+- **Invalid responses:** a Pydantic `ValidationError` or non-JSON 2xx must be raised as `SimInvalidResponse(SimError)`, so the pipeline keeps the last snapshot and raises a `sim_invalid_response` alert (today it escapes to `pipeline_crash`). `create_allocation` accepts any 2xx (the guide says both 200 and 201 for an idempotent replay).
+- Tests with `httpx.MockTransport`: success, 503 retry, breaker opens, stale header, 409 parsing, invalid payload → `SimInvalidResponse`, replay returning 200.
 - Done when: tests pass, and against the running sim `uv run python -m app.sim.client` prints a snapshot summary.
 
 ### RG-03 · Database + snapshot store `[ ]`
-Sessions 1 · Wave 2 · Depends: RG-01 · Unblocks: RG-04, SA-03
+Sessions 1 · Wave 2 · Depends: RG-01, SA-01 (Postgres in compose) · Unblocks: RG-04, SA-03
 - SQLAlchemy 2 async + asyncpg + Alembic. Tables: `snapshots(tick, data jsonb, stale)`, `alerts`, `recommendations`, `decisions`, `audit_log`, `users` (empty; Saif fills logic).
 - `app/state/repo.py`: save/load latest snapshot. In-memory last-known-good that survives DB down.
 - Done when: `uv run alembic upgrade head` works on compose Postgres, and repo tests pass.
@@ -41,14 +42,19 @@ Sessions 1 · Wave 2 · Depends: RG-04 · Unblocks: AR-06, SA-07
 - **Starting point:** MVP in `api/routes.py` + `schemas.py`. Add contract tests in `tests/test_api.py`.
 - Implement every GET in CONTRACTS §1 (except auth/chaos) + `GET /api/stream` SSE. Response shapes exactly as CONTRACTS §2.
 - `/api/health` becomes the real one (component checks, p95, error rate, breaker, stale).
+- Exception handlers in `main.py` so **every** error uses the CONTRACTS §1 shape (`RequestValidationError` → 422 `VALIDATION_ERROR`, `HTTPException` → `HTTP_<status>`). Test that a bad body never returns `{"detail":…}`.
+- `GET /api/incidents/summary` → `IncidentSummary`: calls Saif's `summarize_incident()` in a background task when the set of active alert ids changes; the endpoint only returns the cached result (template until the LLM answers).
 - Done when: `curl localhost:8080/api/state` returns a contract-shaped JSON, and `/docs` lists all routes.
 
 ### RG-06 · Decision flow `[ ]`
-Sessions 2 · Wave 3 · Depends: RG-05, RS-04, SA-03 · Unblocks: RG-07, AR-05
-- **Starting point:** MVP in `decisions/service.py` (approve/reject/cancel/track). Missing: 409 mapping, persistence, audit log.
-- approve → build idempotency key (`app/decisions/keys.py`, persisted BEFORE the POST) → `POST /v1/allocations` → save Decision → track lifecycle via SSE/REST → audit_log row for every step.
+Sessions 2 · Wave 3 · Depends: RG-05, RS-04, SA-03 · Unblocks: RG-07 (AR-05 switches from mocks to live data here)
+- **Starting point:** MVP in `decisions/service.py` (approve/reject/cancel/track). Missing: re-check, frozen retry, 409 mapping, persistence, audit log. Design: ARCHITECTURE.md control loop steps 6–8.
+- Add `updated_tick` to `Recommendation` (set on every in-place refresh in `pipeline._merge_recommendations`). Approve takes optional `{updated_tick}`; mismatch → 409 `REC_CHANGED`.
+- approve → **re-check against the latest snapshot** (route AVAILABLE, station OPEN, depot stock + dispatch left, station headroom incl. in-transit; fail → `failed` + reason, no POST) → key `fuelops-r{id}-t{updated_tick}` (`app/decisions/keys.py`, persisted BEFORE the POST) → `POST /v1/allocations` → save Decision → track lifecycle via SSE/REST → audit_log row for every step.
+- On `SimUnavailable` the rec stays `approved` and **frozen** (the pipeline must not refresh it), and each tick re-submits the same key + body until 2xx → `submitted` or 4xx → `failed`. Today the code resets it to `pending`, so the next refresh changes the body → 409 IDEMPOTENCY_KEY_MISMATCH or a duplicate allocation.
 - 409 mapping: ROUTE_CAPACITY → split; ROUTE_DISRUPTED → next alternative; DISPATCH_CAPACITY → retry next tick; INSUFFICIENT_INVENTORY/DESTINATION_CAPACITY → re-fetch + mark failed with reason.
-- reject and cancel endpoints. Recommendations expire after 4 ticks.
+- reject and cancel endpoints. Expiry: a pending rec expires as soon as the planner stops proposing it (already in `_merge_recommendations`); no fixed tick count.
+- Tests: double approve → one allocation; approve with old `updated_tick` → 409; 503 then success → same key both times.
 - Done when: approving a recommendation creates a sim allocation that reaches ARRIVED (verify at `localhost:8000/admin`), and a double-click does not create two allocations.
 
 ### RG-07 · Auto mode + integration tests `[ ]`

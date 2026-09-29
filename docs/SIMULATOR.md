@@ -25,7 +25,8 @@ Fuel keys: `DIESEL`, `PETROL`, `OCTANE`.
 Body: `{idempotency_key (1–150, body not header), source_depot_id, destination_station_id, route_id, fuel_type, quantity (>0, ≤ max_shipment)}`
 Validation order (first failure wins): idempotency → 404 NOT_FOUND → 409 ROUTE_MISMATCH → DEPOT_CLOSED → STATION_CLOSED → ROUTE_DISRUPTED → ROUTE_CAPACITY_EXCEEDED → INSUFFICIENT_INVENTORY → DISPATCH_CAPACITY_EXCEEDED (depot in-flight + pending this tick + qty > dispatch cap) → DESTINATION_CAPACITY_EXCEEDED (station inv + qty > cap; **in-transit is not counted, so we must count it ourselves**).
 - 201 returns status PENDING. Lifecycle: PENDING → IN_TRANSIT (departure_tick) → ARRIVED | FAILED (route disrupted at departure) | CANCELLED.
-- Idempotency: same key + same body returns 201 with the existing allocation. Same key + different body returns 409 IDEMPOTENCY_KEY_MISMATCH. Keys are never freed, even after cancel.
+  Guide example: created t5 → departs t6 → arrives t8 (= departure + transit_ticks). PENDING has `expected_arrival_tick: null`, so estimate `created_tick + 1 + transit_ticks` (`Snapshot.arrival_tick()`). Depot inventory is taken at creation (cancel "refunds" it).
+- Idempotency: same key + same body returns the existing allocation. **The guide says 201 (§5.4) but 200 in its status table (§9), so accept any 2xx.** Same key + different body returns 409 IDEMPOTENCY_KEY_MISMATCH. Keys are never freed, even after cancel.
 - `POST /v1/allocations/{id}/cancel`: PENDING only, refunds depot inventory. Errors: 404 ALLOCATION_NOT_FOUND, 409 CANNOT_CANCEL.
 - 422 = Pydantic validation error (`{"detail":[...]}`).
 
@@ -36,7 +37,11 @@ Validation order (first failure wins): idempotency → 404 NOT_FOUND → 409 ROU
 
 ## SSE /v1/stream
 `: connected`, then `event: <name>\ndata: <json>`. Keepalive every 15s (silence is normal). Queue holds 200 events; a slow reader is dropped silently. No Last-Event-ID, so on reconnect re-GET everything.
-Events: `simulation.tick {tick,sim_time}` · `allocation.status_changed {allocation}` · `inventory.updated {entity_type,entity_id,inventory}` · `simulator.notice {message|level}`.
+Events and their `data`:
+- `simulation.tick` → `{tick, sim_time}`
+- `allocation.status_changed` → **the allocation object itself** (same shape as GET /v1/allocations items, not wrapped in `{allocation: …}`)
+- `inventory.updated` → `{entity_type: "depot", entity_id, inventory}`. **Depots only**: station inventory changes send no event, so re-GET /v1/stations every tick.
+- `simulator.notice` → `{message}` or `{level: "error", message}`. Sent on `/admin/reset`, so treat it as "re-GET everything".
 
 ## Admin (bypasses faults)
 Guide update: our app **may** call /admin for self-test scenarios. We expose this only through the admin-only chaos panel and never in the decision path.
@@ -47,7 +52,7 @@ Guide update: our app **may** call /admin for self-test scenarios. We expose thi
 | demand_spike | multiplier(1.5), station_ids[], region_ids[] | station demand_multiplier ×m, ÷m on resolve |
 | route_disruption | route_ids[] | route DISRUPTED, restored |
 | station_outage | station_ids[] | station OUTAGE (served=0), restored |
-| depot_constraint | depot_ids[] | depot CONSTRAINED (still shippable), restored |
+| depot_constraint | depot_ids[] | depot CONSTRAINED (still shippable; guide only says it "signals reduced capacity"; our policy is in ARCHITECTURE.md), restored |
 | shipment_delay | delay_ticks(2), depot_ids[], fuel_types[] | planned_tick += d, DELAYED. One-shot, no undo |
 | supply_shortfall | factor(0.5), depot_ids[], fuel_types[] | arrival qty ×f. One-shot, no undo |
 An empty filter list means all entities.

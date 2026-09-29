@@ -22,18 +22,18 @@ Sessions 2 · Wave 2 · Depends: AR-01
 
 ### AR-03 · Alerts + station detail `[ ]`
 Sessions 1 · Wave 2 · Depends: AR-01
-- Alerts list (severity color, filter by type, active/resolved).
+- Alerts list (severity color, filter by type, active/resolved). Summary panel on top from `GET /api/incidents/summary` (text + LLM/template tag; hide if there are no active alerts).
 - Station page: fuel tabs; chart with actual demand, forecast mean, and band; projected inventory line with a stockout marker; related alerts.
 - Done when: both pages render the mock data correctly.
 
 ### AR-04 · Recommendations page `[ ]`
 Sessions 2 · Wave 2 · Depends: AR-01
 - Card per recommendation, matching the brief's example: station/fuel, reason, current inv, expected demand, qty + route, risk before → after, confidence bar ("Needs review" if < 0.6), signals, constraints, alternatives (expandable), explanation text with an LLM/template tag, engine tag.
-- Approve / Reject (with a reason) buttons, confirm dialog, optimistic disable to prevent double submit.
+- Approve / Reject (with a reason) buttons, confirm dialog, optimistic disable to prevent double submit. Approve sends `{updated_tick}` of the card the operator saw. On 409 `REC_CHANGED`: refetch and show "Recommendation changed, please review again". If the returned `Decision` has an `error_code` (the sim rejected it), show it on the card; it is not an API error.
 - Done when: the mock approve flow works, and the buttons are hidden for the viewer role (mock `Me`).
 
 ### AR-05 · Decisions history `[ ]`
-Sessions 1 · Wave 3 · Depends: AR-01
+Sessions 1 · Wave 3 · Depends: AR-01 (build on mocks; real lifecycle data arrives with RG-06)
 - Table: time, actor, mode, action, station/fuel/qty, allocation status chip, error code. Row expands to a lifecycle timeline (PENDING → IN_TRANSIT → ARRIVED/FAILED). Cancel button when PENDING (operator).
 - Done when: it renders from mocks, and the cancel button follows the role and status rules.
 

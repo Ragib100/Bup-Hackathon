@@ -1,5 +1,5 @@
 # Rashed · Intelligence (forecast, risk, detection, optimization)
-Owns: `backend/app/intel/` (except `explain.py`), `backend/scripts/`, `backend/tests/unit/intel/`, `backend/tests/fixtures/`, `docs/results/`
+Owns: `backend/app/intel/` (except `explain.py`), `backend/scripts/`, `backend/models/`, `backend/tests/test_intel.py` (+ any new `backend/tests/test_intel_*.py`), `backend/tests/fixtures/`, `docs/results/`
 Start a task: open Claude in the repo folder and type **`I am Rashed. Do RS-01.`**
 Total: 7 tasks · 10 sessions. `[ ]` = todo, `[~]` = in progress, `[x]` = merged to main.
 All intel functions are **pure** (snapshot in, result out) and must never raise into the pipeline.
@@ -9,6 +9,7 @@ All intel functions are **pure** (snapshot in, result out) and must never raise 
 Sessions 1 · Wave 1 · Depends: none (standalone script) · Unblocks: RS-02
 - `backend/scripts/record_fixtures.py` (PEP 723 inline deps, run with `uv run scripts/record_fixtures.py`): `/admin/reset`, then `/admin/step` ×192 (2 days), dumping all /v1 state every tick → `backend/tests/fixtures/baseline.json`. A 2nd run injects `demand_spike` dhaka ×1.8 at tick 100 for 24 → `spike.json`. Keep files < 5 MB (store demand rows + every 4th full state).
 - `docs/results/data-notes.md`: check the demand formula in SIMULATOR.md against the real data (per profile/hour), noise level, and when stations run dry with no allocations.
+- Also record: does a `depot_constraint` event change anything measurable (dispatch cap, 409s, inventory)? Is depot inventory taken when an allocation is created (PENDING) or when it departs? These set the CONSTRAINED policy numbers in ARCHITECTURE.md.
 - Done when: fixtures committed, and notes confirm or correct the formula.
 
 ### RS-02 · Forecast baseline `[ ]`
@@ -28,16 +29,16 @@ Sessions 2 · Wave 2 · Depends: RS-02 · Unblocks: RS-04
 ### RS-04 · Greedy allocator + recommendation builder `[ ]`
 Sessions 2 · Wave 2 · Depends: RS-03 · Unblocks: RG-06, RS-06, SA-05
 - **Starting point:** MVP in `intel/greedy.py` (+ constraint tests in `tests/test_intel.py`). Split the builder into `recommend.py` if needed.
-- `intel/greedy.py`: sort by hours_to_stockout. Pick an AVAILABLE route (home region first, cross-region backup). Qty = min(need to reach 85% capacity − in-transit, max_shipment, depot inv − reserve, dispatch left this tick). Respect every 409 rule in SIMULATOR.md so the sim never rejects us.
+- `intel/greedy.py`: sort by hours_to_stockout. Pick an AVAILABLE route (home region first, cross-region backup). Follow the **depot status policy** in ARCHITECTURE.md: CONSTRAINED = 50% dispatch cap, ranked after OPEN depots, noted in `constraints`; unknown status = not shippable (today the code treats CONSTRAINED like OPEN). Qty = min(need to reach 85% capacity − in-transit, max_shipment, depot inv − reserve, dispatch left this tick). Respect every 409 rule in SIMULATOR.md so the sim never rejects us.
 - `intel/recommend.py`: build `RecommendationIn` with reason, signals, constraints, impact (re-run risk with the shipment added), confidence (from forecast std + data staleness), and 2 alternatives.
-- `plan()` = greedy for now.
+- `plan()` = greedy for now. It returns at most one rec per (station, fuel); the pipeline keeps one pending rec per pair and refreshes it in place, so don't dedupe across ticks here.
 - Done when: replaying the baseline fixture offline, no recommendation violates a constraint (test asserts this).
 
 ### RS-05 · Detection `[ ]`
 Sessions 1 · Wave 3 · Depends: RS-02
 - **Starting point:** MVP in `intel/detect.py`. Add residual z-score spike detection.
-- `intel/detect.py`: demand_spike via residual z-score (actual vs baseline without multiplier) over the last 4 ticks. supply_delay/shortfall via a diff of supply-arrivals between snapshots. route/station/depot status changes. Stale data → `data_stale`. Dedupe: one active alert per (type, entity). Resolve when cleared.
-- Done when: the spike fixture raises `demand_spike` within ≤2 ticks of start, and tests cover each alert type.
+- `intel/detect.py`: demand_spike via residual z-score (actual vs baseline without multiplier) over the last 4 ticks. supply_delay/shortfall via a diff of supply-arrivals between snapshots. route/station/depot status changes. Stale data → `data_stale`. `detect()` only returns conditions that are true now, each with a stable `key` (e.g. `spike:<station>`); `Store.sync_alerts()` already dedupes and resolves by key, so keep keys stable across ticks. Keep the current signature (CONTRACTS §3).
+- Done when: the spike fixture raises `demand_spike` within ≤2 ticks of start, tests cover each alert type, and a key that disappears is resolved (test through `Store.sync_alerts`).
 
 ### RS-06 · LP optimizer + benchmark `[ ]`
 Sessions 2 · Wave 3 · Depends: RS-04

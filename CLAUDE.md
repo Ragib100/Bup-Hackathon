@@ -54,6 +54,8 @@ Rules for the handoff:
 - Every file already exists. Owners: see "Owns" at the top of each `docs/tasks/<NAME>.md`. Edit only your own files.
 - Shared files are pre-filled on purpose, so nobody needs to touch them: `backend/pyproject.toml` (all deps), `frontend/package.json` (all deps), `backend/app/main.py` (all routers wired), `infra/docker-compose.yml`. If a change is truly needed, make it in its own tiny PR and tell the group.
 - Stubs are marked `TODO <task-id> (<owner>)`.
+- Lockfiles: `backend/uv.lock` is created in RG-01 and `frontend/pnpm-lock.yaml` in AR-01. Nobody else adds deps. On a lockfile merge conflict, take main's version and re-run `uv lock` / `pnpm install`.
+- `docs/CONTRACTS.md` is shared: change it only together with the code on both sides, and say so in the handoff.
 
 ## Stack
 Python 3.12 · uv · FastAPI · Pydantic v2 · SQLAlchemy 2 async + Alembic · PostgreSQL 16 · httpx + tenacity · OR-Tools
