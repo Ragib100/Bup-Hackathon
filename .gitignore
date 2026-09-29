@@ -1,0 +1,37 @@
+# secrets
+.env
+*.pem
+*.key
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# node
+node_modules/
+dist/
+.vite/
+
+# data / models
+*.parquet
+*.pkl
+!backend/models/*.pkl
+loadtest/out/
+
+# editor / os
+.vscode/
+.idea/
+.DS_Store
+
+# tools
+.kilo/
+.claude/settings.local.json
+
+# large scanned originals (condensed into docs/)
+main docs/

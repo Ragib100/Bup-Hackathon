@@ -1,0 +1,47 @@
+# Setup & Git guide (for beginners)
+
+## A. One-time install (each PC)
+Install these, then close and reopen the terminal.
+| Tool | What it is | Install |
+|---|---|---|
+| Git | saves & shares code | Linux: `sudo pacman -S git` (Manjaro) / `sudo apt install git` · Windows: git-scm.com |
+| Docker | runs all services in boxes | Linux: `sudo pacman -S docker docker-compose` then `sudo systemctl enable --now docker` and `sudo usermod -aG docker $USER` (log out/in) · Windows: Docker Desktop (enable WSL2) |
+| uv | Python manager | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
+| Node 20 + pnpm | frontend tools | nodejs.org (LTS), then `npm i -g pnpm` |
+| k6 (Saif only) | load testing | Linux: `sudo pacman -S k6` · Windows: `winget install k6` |
+| Claude Code | AI helper | `npm i -g @anthropic-ai/claude-code` |
+
+Check: `git --version && docker --version && uv --version && pnpm --version` should print 4 versions.
+Windows users: run everything inside the **WSL Ubuntu** terminal, not PowerShell.
+
+## B. Get the project (once)
+```bash
+git clone https://github.com/rashed-48/Bup-Hackathon.git
+cd Bup-Hackathon
+cp .env.example .env
+```
+Open `.env` and fill the empty values (ask the team for the shared ones; never send them publicly).
+For random secrets run `openssl rand -hex 32` and paste the result.
+Rashed (repo owner): GitHub → repo → Settings → Collaborators → add Saif, Ragib, and Arafat.
+
+## C. Every task: the 6-step loop
+```bash
+git checkout main && git pull            # 1. get teammates' latest work
+claude                                   # 2. open Claude, then type:  I am <Name>. Do <TASK-ID>.
+                                         #    Claude makes a branch, codes, tests, and commits.
+git push -u origin HEAD                  # 3. upload your branch (Claude will remind you)
+```
+4. Open the link Git prints (or GitHub → "Compare & pull request") → **Create pull request**.
+5. Wait for the green ✓ (CI). If it's red, open Claude and say `CI failed on my PR, fix it`.
+6. Click **Merge pull request** → **Delete branch**. Tell the group: "SA-02 merged".
+
+Next task: type `/clear` in Claude (fresh memory = fewer tokens) and go back to step 1.
+
+## D. Common fixes
+| Problem | Fix |
+|---|---|
+| `permission denied ... docker.sock` | `sudo usermod -aG docker $USER`, then log out and in |
+| `port is already allocated` | `make down`, or stop whatever is using that port |
+| `git pull` says conflict | open Claude: `I have a merge conflict, help me fix it` |
+| Sim not responding | `make sim-reset` or `make down && make up` |
+| Claude says a task is blocked | the "Depends" task isn't merged yet. Pick your next unblocked task |

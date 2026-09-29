@@ -1,0 +1,49 @@
+# Saif · DevOps, security, observability, GenAI, load test
+Owns: `infra/**`, `.github/**`, `loadtest/**`, `Makefile`, `backend/app/{obs/,chaos/,intel/explain.py,api/routes_auth.py,api/deps.py}`
+Start a task: open Claude in the repo folder and type **`I am Saif. Do SA-01.`**
+Total: 7 tasks · 10 sessions. `[ ]` = todo, `[~]` = in progress, `[x]` = merged to main.
+
+---
+### SA-01 · Infra base + Makefile `[ ]`
+Sessions 1 · Wave 1 · Depends: none · Unblocks: SA-02, everyone's local sim
+- `infra/docker-compose.yml`: simulator (pinned 1.0.0), postgres:16-alpine (volume, healthcheck, internal only), prometheus, grafana (pinned tags, `env_file: ../.env`). Networks: `internal` + `public`.
+- `Makefile` at the root with simple commands: `make up`, `make down`, `make logs`, `make sim-run`, `make sim-pause`, `make sim-reset`, `make test`, `make lint`.
+- Done when: `make up`, then `curl localhost:8000/v1/health` returns ok, and Grafana opens on :3001.
+
+### SA-02 · App services in compose + CI/CD `[ ]`
+Sessions 2 · Wave 2 · Depends: SA-01, RG-01, AR-01
+- Add backend + frontend to compose (`depends_on: service_healthy`, `read_only`, tmpfs, non-root). Only frontend :3000, grafana :3001, and sim :8000 are published.
+- `.github/workflows/ci.yml`: backend (ruff, mypy, pytest unit), frontend (lint, build), docker build of both, gitleaks, pip-audit, pnpm audit (high), trivy image scan (critical fails the build).
+- `.github/workflows/release.yml` (on tag `v*`): build + push images to GHCR with the version tag, so a rollback means redeploying the previous tag.
+- Done when: `make up` runs the full stack, and a PR shows green CI.
+
+### SA-03 · Auth & roles `[ ]`
+Sessions 2 · Wave 2 · Depends: RG-03 · Unblocks: RG-06, SA-06, AR-07
+- `api/routes_auth.py` + `api/deps.py`: argon2 (argon2-cffi) password hashes, JWT (pyjwt) in an httpOnly SameSite=Strict cookie (8h), `require_role("operator")` dependency. Seed an admin from `ADMIN_PASSWORD` at startup, plus a CLI to add users.
+- slowapi rate limit on login (5/min) and decision endpoints. CORS only `CORS_ORIGIN`. Security headers middleware.
+- Done when: tests show 401 without a cookie, 403 for the wrong role, and 429 on login brute force.
+
+### SA-04 · Observability `[ ]`
+Sessions 2 · Wave 3 · Depends: RG-04
+- `app/obs/metrics.py`: instrumentator + every metric in ARCHITECTURE.md, with helper functions others call (`record_fallback(component)`, etc.).
+- Prometheus scrape config (backend, and node-exporter/cAdvisor for CPU/mem). Grafana provisioned dashboards (JSON in repo): **App** (req rate, p50/p95/p99, errors), **Simulator link** (latency, breaker, stale, 503s), **Intelligence** (MAE, confidence, alerts, decisions, fallbacks), **Business** (service level, unmet L). Alert rules: breaker open, error rate > 5%.
+- Done when: all 4 dashboards show live data after `make up` + `make sim-run`.
+
+### SA-05 · GenAI explanations `[ ]`
+Sessions 1 · Wave 3 · Depends: RS-04
+- `intel/explain.py`: Claude API (`LLM_MODEL`, anthropic SDK) with a 5s timeout. The prompt gets structured facts only (reason, signals, constraints, impact) and returns ≤ 3 sentences for an operator. Also `summarize_incident(alerts, snap)` for the alerts page. No key or error means a deterministic template (`source="template"`) + `record_fallback("llm")`. Cache by recommendation id.
+- Done when: it works with and without `ANTHROPIC_API_KEY`, and tests cover the template path.
+
+### SA-06 · Chaos API `[ ]`
+Sessions 1 · Wave 3 · Depends: SA-03
+- `app/chaos/`: admin-only `/api/chaos/event|fault|clear` → proxies to sim `/admin/*` with validated bodies (Pydantic enums from SIMULATOR.md). Every call is written to audit_log. Add `scripts/demo_crisis.sh` running the PLAN.md crisis script via curl.
+- Done when: an admin can inject each of the 6 event types + 5 faults, and a viewer gets 403.
+
+### SA-07 · Load test `[ ]`
+Sessions 1 · Wave 4 · Depends: RG-05
+- `loadtest/decision.js` (k6): scenarios `/api/state`, `/api/recommendations`, `/api/health`. Ramp 1 → 10 → 50 → 100 VUs, 30s stages. Thresholds p95 < 300ms, errors < 1%. Second run with sim `latency` fault active.
+- `loadtest/RESULTS.md`: avg/p50/p95/p99, RPS, error rate, max VUs, CPU/mem (Grafana screenshot), the bottleneck found, and what we changed.
+- Done when: RESULTS.md is committed with real numbers from both runs.
+
+---
+## Log (newest last: date · task · what changed · notes for next task)

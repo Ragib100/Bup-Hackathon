@@ -1,0 +1,50 @@
+# Rashed · Intelligence (forecast, risk, detection, optimization)
+Owns: `backend/app/intel/` (except `explain.py`), `backend/scripts/`, `backend/tests/unit/intel/`, `backend/tests/fixtures/`, `docs/results/`
+Start a task: open Claude in the repo folder and type **`I am Rashed. Do RS-01.`**
+Total: 7 tasks · 10 sessions. `[ ]` = todo, `[~]` = in progress, `[x]` = merged to main.
+All intel functions are **pure** (snapshot in, result out) and must never raise into the pipeline.
+
+---
+### RS-01 · Fixture recorder + data notes `[ ]`
+Sessions 1 · Wave 1 · Depends: none (standalone script) · Unblocks: RS-02
+- `backend/scripts/record_fixtures.py` (PEP 723 inline deps, run with `uv run scripts/record_fixtures.py`): `/admin/reset`, then `/admin/step` ×192 (2 days), dumping all /v1 state every tick → `backend/tests/fixtures/baseline.json`. A 2nd run injects `demand_spike` dhaka ×1.8 at tick 100 for 24 → `spike.json`. Keep files < 5 MB (store demand rows + every 4th full state).
+- `docs/results/data-notes.md`: check the demand formula in SIMULATOR.md against the real data (per profile/hour), noise level, and when stations run dry with no allocations.
+- Done when: fixtures committed, and notes confirm or correct the formula.
+
+### RS-02 · Forecast baseline `[ ]`
+Sessions 1 · Wave 2 · Depends: RG-02, RS-01 · Unblocks: RS-03, RS-05
+- `intel/forecast.py`: analytic mean per (station, fuel, future tick) = daily/96 × hour_factor × region_factor × demand_multiplier. std from the noise level. `source="baseline"`.
+- Tests on fixtures: MAE per profile, and the spike fixture shows the multiplier being picked up.
+- Done when: MAE is reported in the test output and documented in `docs/results/forecast.md`.
+
+### RS-03 · Risk engine `[ ]`
+Sessions 2 · Wave 2 · Depends: RS-02 · Unblocks: RS-04
+- `intel/risk.py`: projected inventory per tick over the horizon = current + in-transit arrivals (by expected_arrival_tick) − forecast. Outage stations have demand 0. hours_to_stockout, p_stockout (normal approx using cumulative std), level ok/watch/critical (p<0.2 / <0.6 / ≥0.6).
+- Also depot risk: upcoming arrivals incl. DELAYED, and depot inventory vs next-24h regional need.
+- Done when: unit tests cover in-transit, outage, and delayed supply; on the baseline fixture the first critical alert is before the actual first unmet demand.
+
+### RS-04 · Greedy allocator + recommendation builder `[ ]`
+Sessions 2 · Wave 2 · Depends: RS-03 · Unblocks: RG-06, RS-06, SA-05
+- `intel/greedy.py`: sort by hours_to_stockout. Pick an AVAILABLE route (home region first, cross-region backup). Qty = min(need to reach 85% capacity − in-transit, max_shipment, depot inv − reserve, dispatch left this tick). Respect every 409 rule in SIMULATOR.md so the sim never rejects us.
+- `intel/recommend.py`: build `RecommendationIn` with reason, signals, constraints, impact (re-run risk with the shipment added), confidence (from forecast std + data staleness), and 2 alternatives.
+- `plan()` = greedy for now.
+- Done when: replaying the baseline fixture offline, no recommendation violates a constraint (test asserts this).
+
+### RS-05 · Detection `[ ]`
+Sessions 1 · Wave 3 · Depends: RS-02
+- `intel/detect.py`: demand_spike via residual z-score (actual vs baseline without multiplier) over the last 4 ticks. supply_delay/shortfall via a diff of supply-arrivals between snapshots. route/station/depot status changes. Stale data → `data_stale`. Dedupe: one active alert per (type, entity). Resolve when cleared.
+- Done when: the spike fixture raises `demand_spike` within ≤2 ticks of start, and tests cover each alert type.
+
+### RS-06 · LP optimizer + benchmark `[ ]`
+Sessions 2 · Wave 3 · Depends: RS-04
+- `intel/optimize.py` OR-Tools GLOP (model in ARCHITECTURE.md). 2s timeout. On any failure, fall back to greedy and increment `fallback_activations_total{component="optimizer"}`. `engine` field set accordingly.
+- `scripts/benchmark.py`: run 2 sim days (reset+step) with greedy auto-mode vs LP auto-mode → service_level, unmet L, failures → `docs/results/optimizer.md` (table). Keep the better one as default.
+- Done when: the benchmark table is committed and `plan()` uses the winner with fallback.
+
+### RS-07 · Learned residual + model versioning `[ ]`
+Sessions 1 · Wave 4 · Depends: RS-02, SA-04
+- EWMA (or LightGBM if it clearly wins) on the residual per (station, fuel), added to the baseline. `version` string, saved to `backend/models/`. Expose `forecast_mae`, `recommendation_confidence` metrics. If the model fails, use the baseline (`source="baseline"`).
+- Done when: MAE improvement vs baseline is shown in `docs/results/forecast.md`.
+
+---
+## Log (newest last: date · task · what changed · notes for next task)

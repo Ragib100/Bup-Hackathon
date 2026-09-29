@@ -1,0 +1,72 @@
+# FuelOps: BUP CSE Fest 2026 Hackathon
+
+Fuel-supply decision-support platform on top of the organizer's BUP Fuel Supply Simulator (it is the world, we are the brain).
+Team: **Saif, Ragib, Rashed, Arafat**. All are beginners, so explain simply.
+
+## Token rules (read first)
+- NEVER open `main docs/*` (huge scanned files). Use the condensed docs instead:
+  - `docs/tasks/<NAME>.md`: that member's numbered tasks + log (**the only place with checkboxes**)
+  - `docs/CONTRACTS.md`: API/type contracts between members
+  - `docs/SIMULATOR.md`: simulator API + world data
+  - `docs/ARCHITECTURE.md`: design, resilience matrix, metrics, security
+  - `docs/BRIEF.md`: requirements + scoring (read only for planning/demo)
+  - `docs/PLAN.md`: waves + team tasks · `docs/SETUP.md`: install/git guide · `docs/DECISIONS.md`: stack log
+- Read only what the task's bullets need. Each code folder has its own `CLAUDE.md`; follow it there.
+- Use Grep and targeted reads. No repo-wide sweeps. Replies stay short. Don't restate plans or unchanged code.
+
+## Task protocol (member says "I am <Name>. Do <ID>.")
+If the name or ID is missing, ask for it once.
+**Start**
+1. `git checkout main && git pull`. Read ONLY that task's section in `docs/tasks/<NAME>.md` + the last 3 Log lines.
+2. Check that every "Depends" task is `[x]` in its owner's file. If one isn't: stop, and say who they are waiting for and which unblocked task they can do instead.
+3. `git checkout -b <name>/<id>` (e.g. `saif/sa-02`). Mark the task `[~]`.
+
+**Work**
+4. Stay inside the member's "Owns" paths. If another area must change, keep it minimal and name it in the handoff.
+5. Match `docs/CONTRACTS.md` exactly. If a contract must change, edit it and flag it in the handoff.
+6. Run tests/lint for what you touched. Fix until green.
+
+**Finish**
+7. Mark `[x]`. Append one Log line: `YYYY-MM-DD · ID · what changed · gotchas for next task`.
+8. Commit (conventional message, e.g. `feat(sim): resilient client (RG-02)`). Do not push unless asked.
+9. End the reply with the handoff below.
+
+## Handoff format (mandatory after every task)
+```
+✅ <ID> done: <one line of what now works>
+
+👉 What YOU need to do (Claude can't do these)
+1. <step>: `<exact command to copy>`
+   You should see: <expected result>
+   If not: <simple fix, or "ask Claude: ...">
+...
+N. Push & merge: `git push -u origin HEAD`, open the PR link, wait for green ✓, click Merge.
+N+1. Tell <teammate>: "<ID> merged, you can start <their ID>". (Only if it unblocks someone.)
+
+⏭️ Your next task: <ID> <title> (or: blocked by <ID>, owner <name>)
+```
+Rules for the handoff:
+- Numbered steps, one action each, copy-paste commands in backticks. Explain any jargon in (brackets) once. Max ~8 steps.
+- List only what truly needs a human: installing with sudo, secrets/API keys in `.env`, accounts or GitHub settings, pushing/merging PRs, checking something in the browser, telling teammates, and anything that failed for you, with its exact error.
+- If nothing is needed beyond push & merge, say so in one line.
+
+## Stack
+Python 3.12 · uv · FastAPI · Pydantic v2 · SQLAlchemy 2 async + Alembic · PostgreSQL 16 · httpx + tenacity · OR-Tools
+React 18 + Vite + TS · TanStack Query · Tailwind · Recharts · pnpm
+Docker Compose · Prometheus · Grafana · structlog · k6 · GitHub Actions
+LLM: Claude API `claude-haiku-4-5-20251001`, template fallback always.
+
+## Hard rules
+1. Never modify the simulator. Domain writes go only through `POST /v1/allocations` and `/cancel`. `/admin/*` is used only in tests, scripts, and the admin chaos panel, never in the decision path.
+2. REST is truth; SSE is only a hint to re-GET.
+3. Every simulator call goes through `backend/app/sim/client.py`.
+4. Every recommendation has: reason, signals, constraints, impact, confidence, alternatives. It is saved to the audit log.
+5. Every intelligent part has a fallback (LP→greedy, model→baseline, LLM→template). Fallbacks are counted in metrics.
+6. Security: secrets only in `.env` (never commit; keep `.env.example` updated). Pydantic validates all input. Approve/cancel needs `operator`; chaos needs `admin`. Containers run non-root with pinned image tags.
+7. New dependency → add one line to `docs/DECISIONS.md`.
+8. Never commit to `main` directly. One branch + one PR per task.
+
+## Commands
+`make up` · `make down` · `make logs` · `make sim-run` / `sim-pause` / `sim-reset` · `make test` · `make lint`
+Backend: `cd backend && uv run pytest -q` · Frontend: `cd frontend && pnpm dev`
+URLs: app :3000 · backend :8080/docs · grafana :3001 · sim :8000/docs, :8000/admin

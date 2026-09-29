@@ -1,0 +1,52 @@
+# Arafat · Operator frontend
+Owns: `frontend/**`
+Start a task: open Claude in the repo folder and type **`I am Arafat. Do AR-01.`**
+Total: 7 tasks · 10 sessions. `[ ]` = todo, `[~]` = in progress, `[x]` = merged to main.
+Until the backend is live (RG-05), build against **mocks** that match `docs/CONTRACTS.md` exactly.
+
+---
+### AR-01 · Frontend skeleton + mocks `[ ]`
+Sessions 2 · Wave 1 · Depends: none · Unblocks: AR-02..05, SA-02
+- pnpm + Vite + React 18 + TS strict + Tailwind + TanStack Query + React Router + Recharts + ESLint.
+- `src/lib/types.ts` = CONTRACTS §2. `src/api/client.ts` fetch wrapper (credentials include, typed errors). `src/mocks/` realistic JSON for every endpoint; `VITE_USE_MOCKS=true` switches the source.
+- Layout: sidebar (Overview, Alerts, Recommendations, Decisions, Health, Chaos), top bar with tick, sim time, "SIMULATED" badge, and health dot.
+- `frontend/Dockerfile`: build stage, then `nginxinc/nginx-unprivileged` pinned. nginx proxies `/api` → `backend:8080` (SSE: buffering off).
+- Done when: `pnpm dev` shows the layout with mock data, and `pnpm lint && pnpm build` pass.
+
+### AR-02 · Overview page `[ ]`
+Sessions 2 · Wave 2 · Depends: AR-01
+- 2 depot cards + 4 station cards grouped by region. Per fuel: inventory bar (% of capacity, color by risk level), hours-to-stockout. Status badges (OPEN/OUTAGE/CONSTRAINED).
+- Routes list (AVAILABLE/DISRUPTED, transit, max). Incoming supply timeline (next arrivals, DELAYED highlighted). In-transit shipments. KPI row: service level, unmet L, active alerts, pending recommendations.
+- Done when: it looks clean at laptop width and fits the demo screen without scrolling the KPI row.
+
+### AR-03 · Alerts + station detail `[ ]`
+Sessions 1 · Wave 2 · Depends: AR-01
+- Alerts list (severity color, filter by type, active/resolved).
+- Station page: fuel tabs; chart with actual demand, forecast mean, and band; projected inventory line with a stockout marker; related alerts.
+- Done when: both pages render the mock data correctly.
+
+### AR-04 · Recommendations page `[ ]`
+Sessions 2 · Wave 2 · Depends: AR-01
+- Card per recommendation, matching the brief's example: station/fuel, reason, current inv, expected demand, qty + route, risk before → after, confidence bar ("Needs review" if < 0.6), signals, constraints, alternatives (expandable), explanation text with an LLM/template tag, engine tag.
+- Approve / Reject (with a reason) buttons, confirm dialog, optimistic disable to prevent double submit.
+- Done when: the mock approve flow works, and the buttons are hidden for the viewer role (mock `Me`).
+
+### AR-05 · Decisions history `[ ]`
+Sessions 1 · Wave 3 · Depends: AR-01
+- Table: time, actor, mode, action, station/fuel/qty, allocation status chip, error code. Row expands to a lifecycle timeline (PENDING → IN_TRANSIT → ARRIVED/FAILED). Cancel button when PENDING (operator).
+- Done when: it renders from mocks, and the cancel button follows the role and status rules.
+
+### AR-06 · Go live: real API + SSE + health `[ ]`
+Sessions 1 · Wave 3 · Depends: RG-05
+- Turn mocks off by default. `/api/stream` EventSource invalidates queries (reconnect with backoff). Health page (CONTRACTS `Health`): component table, p95, error rate, breaker, stale.
+- Global banners: amber "Data may be stale", red "Degraded mode: showing last known state".
+- Done when: the UI updates every tick with the real backend, and stopping the sim shows the degraded banner.
+
+### AR-07 · Login, roles, chaos panel `[ ]`
+Sessions 1 · Wave 4 · Depends: SA-03, SA-06
+- Login page, `Me` context, logout. Route guard. Role-based buttons.
+- Chaos page (admin): one-click buttons for the demo crisis script (PLAN.md), a fault form, "Clear faults", manual/auto mode toggle.
+- Done when: viewer/operator/admin each see the correct UI, and the chaos buttons trigger real events.
+
+---
+## Log (newest last: date · task · what changed · notes for next task)

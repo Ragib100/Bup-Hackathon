@@ -1,0 +1,14 @@
+# Decision log
+Format: `YYYY-MM-DD | decision | why`. Newest last. One line each.
+
+2026-09-29 | Python/FastAPI backend | same ecosystem as sim + ML libs; Pydantic gives strict input validation
+2026-09-29 | Single backend service (modular monolith) | fewer failure points; modules split cleanly later if needed
+2026-09-29 | PostgreSQL only, no Redis | snapshots + audit need durability; in-process cache is enough for last-known-good
+2026-09-29 | OR-Tools LP + greedy fallback | explainable, fast (<100ms); greedy is baseline + resilience fallback
+2026-09-29 | Analytic forecast baseline + learned residual | demand formula is published; ML only corrects noise/spikes
+2026-09-29 | Claude Haiku 4.5 for explanations, template fallback | cheap/fast; LLM never on critical path
+2026-09-29 | React+Vite SPA, not Next.js | no SSR needed; smaller attack surface; static nginx serve
+2026-09-29 | k6 for load tests | single binary, scriptable, clean p95/p99 output
+2026-09-29 | uv (Python), pnpm (JS) | fast, lockfile-reproducible installs
+2026-09-29 | 4 owners by area (Ragib backend, Rashed AI/intel, Arafat frontend, Saif devops/sec/obs/LLM-explain) | parallel work, few merge conflicts; CONTRACTS.md + mocks/fixtures decouple them
+2026-09-29 | Makefile wrapper for compose/test commands | one short command per action for beginners
