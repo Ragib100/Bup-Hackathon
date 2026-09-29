@@ -1,0 +1,24 @@
+     ✓ /api/state 200
+     ✓ /api/recommendations 200
+     ✓ /api/health 200
+
+     checks................................: 100.00% ✓ 13158     ✗ 0    
+     data_received.........................: 43 MB   315 kB/s
+     data_sent.............................: 3.6 MB  27 kB/s
+     http_req_blocked......................: avg=5.23µs   min=1.18µs   med=2.82µs   p(90)=5.28µs  p(95)=6.37µs  p(99)=17.42µs  max=2.39ms  
+     http_req_connecting...................: avg=1.34µs   min=0s       med=0s       p(90)=0s      p(95)=0s      p(99)=0s       max=2.25ms  
+   ✗ http_req_duration.....................: avg=214.24ms min=629.9µs  med=9.69ms   p(90)=85.55ms p(95)=3s      p(99)=3.03s    max=4.99s   
+     ✗ { endpoint:/api/health }............: avg=622.75ms min=2.72ms   med=41.96ms  p(90)=3.01s   p(95)=3.02s   p(99)=3.13s    max=4.99s   
+     ✓ { endpoint:/api/recommendations }...: avg=8.94ms   min=629.9µs  med=5.56ms   p(90)=19.28ms p(95)=23.63ms p(99)=83.45ms  max=139.27ms
+     ✓ { endpoint:/api/state }.............: avg=11.05ms  min=671.2µs  med=5.73ms   p(90)=19.93ms p(95)=38.57ms p(99)=102.67ms max=120.47ms
+       { expected_response:true }..........: avg=214.24ms min=629.9µs  med=9.69ms   p(90)=85.55ms p(95)=3s      p(99)=3.03s    max=4.99s   
+   ✓ http_req_failed.......................: 0.00%   ✓ 0         ✗ 13159
+     http_req_receiving....................: avg=1.15ms   min=31.32µs  med=631.71µs p(90)=2.78ms  p(95)=3.7ms   p(99)=6.25ms   max=87.83ms 
+     http_req_sending......................: avg=10.54µs  min=3.59µs   med=8.46µs   p(90)=17.56µs p(95)=20.79µs p(99)=32.65µs  max=820.7µs 
+     http_req_tls_handshaking..............: avg=0s       min=0s       med=0s       p(90)=0s      p(95)=0s      p(99)=0s       max=0s      
+     http_req_waiting......................: avg=213.07ms min=545.07µs med=8.31ms   p(90)=83.81ms p(95)=3s      p(99)=3.03s    max=4.99s   
+     http_reqs.............................: 13159   96.933477/s
+     iteration_duration....................: avg=1.64s    min=1s       med=1.05s    p(90)=4.03s   p(95)=4.06s   p(99)=4.18s    max=5.99s   
+     iterations............................: 4386    32.308704/s
+     vus...................................: 20      min=1       max=100
+     vus_max...............................: 100     min=100     max=100

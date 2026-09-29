@@ -1,13 +1,68 @@
-// k6 load test. TODO SA-07 (Saif). Run: k6 run loadtest/decision.js
+// k6 load test for the read API the dashboard polls (SA-07).
+// Run:  loadtest/run.sh baseline    (or: loadtest/run.sh latency  → with the sim latency fault)
+// Direct: BASE=http://localhost:3000 LT_USER=loadtest LT_PASSWORD=... RUN=baseline k6 run loadtest/decision.js
+// Login is rate-limited (5/min), so we log in ONCE in setup() and share the cookie with every VU.
 import http from "k6/http";
-import { check } from "k6";
+import { check, fail, sleep } from "k6";
+import { textSummary } from "https://jslib.k6.io/k6-summary/0.1.0/index.js";
 
 const BASE = __ENV.BASE || "http://localhost:3000";
+const RUN = __ENV.RUN || "baseline";
+const ENDPOINTS = ["/api/state", "/api/recommendations", "/api/health"];
+
 export const options = {
-  stages: [{ duration: "30s", target: 10 }, { duration: "30s", target: 50 }, { duration: "30s", target: 0 }],
-  thresholds: { http_req_failed: ["rate<0.01"], http_req_duration: ["p(95)<300"] },
+  scenarios: {
+    dashboard: {
+      executor: "ramping-vus",
+      startVUs: 1,
+      stages: [
+        { duration: "30s", target: 10 },
+        { duration: "30s", target: 50 },
+        { duration: "30s", target: 100 },
+        { duration: "30s", target: 100 },
+        { duration: "15s", target: 0 },
+      ],
+      gracefulRampDown: "10s",
+    },
+  },
+  thresholds: {
+    http_req_failed: ["rate<0.01"],
+    http_req_duration: ["p(95)<300"],
+    "http_req_duration{endpoint:/api/state}": ["p(95)<300"],
+    "http_req_duration{endpoint:/api/recommendations}": ["p(95)<300"],
+    "http_req_duration{endpoint:/api/health}": ["p(95)<300"],
+  },
+  summaryTrendStats: ["avg", "min", "med", "p(90)", "p(95)", "p(99)", "max"],
 };
 
-export default function () {
-  check(http.get(`${BASE}/api/state`), { "state 200": (r) => r.status === 200 });
+export function setup() {
+  const user = __ENV.LT_USER || "loadtest";
+  const password = __ENV.LT_PASSWORD;
+  if (!password) fail("LT_PASSWORD is not set (see loadtest/run.sh)");
+  const res = http.post(`${BASE}/api/auth/login`, JSON.stringify({ username: user, password }), {
+    headers: { "content-type": "application/json" },
+    tags: { endpoint: "login" },
+  });
+  if (res.status !== 200) fail(`login failed: HTTP ${res.status} ${res.body}`);
+  const cookies = res.cookies;
+  const name = Object.keys(cookies)[0];
+  return { cookie: `${name}=${cookies[name][0].value}` };
+}
+
+export default function (data) {
+  const params = { headers: { cookie: data.cookie } };
+  // One "dashboard refresh": the three reads the UI polls, then think time.
+  for (const path of ENDPOINTS) {
+    const res = http.get(`${BASE}${path}`, { ...params, tags: { endpoint: path } });
+    check(res, { [`${path} 200`]: (r) => r.status === 200 });
+  }
+  sleep(1);
+}
+
+export function handleSummary(data) {
+  return {
+    stdout: textSummary(data, { indent: " ", enableColors: true }),
+    [`loadtest/results/${RUN}-summary.json`]: JSON.stringify(data, null, 2),
+    [`loadtest/results/${RUN}-summary.txt`]: textSummary(data, { indent: " ", enableColors: false }),
+  };
 }

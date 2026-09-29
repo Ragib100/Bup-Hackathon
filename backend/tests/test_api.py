@@ -171,3 +171,23 @@ async def test_every_contract_route_is_in_openapi(client: TestClient) -> None:
                 "/api/recommendations/{rec_id}/reject", "/api/decisions", "/api/allocations/{allocation_id}/cancel",
                 "/api/settings/mode", "/api/stream"}
     assert expected <= paths
+
+
+async def test_health_probe_is_shared_under_load() -> None:
+    """SA-07: 20 concurrent /api/health → one sim /v1/health call (no per-request probe pile-up)."""
+    import asyncio
+
+    from app.api import routes
+
+    class FakeClient:
+        calls = 0
+
+        async def health(self) -> dict[str, Any]:
+            FakeClient.calls += 1
+            await asyncio.sleep(0.05)
+            return {"status": "ok"}
+
+    routes._sim_probe.update(at=0.0, error=None)
+    await asyncio.gather(*(routes._probe_sim(FakeClient()) for _ in range(20)))
+    assert FakeClient.calls == 1
+    routes._sim_probe.update(at=0.0, error=None)

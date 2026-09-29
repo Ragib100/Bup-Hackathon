@@ -39,13 +39,33 @@ def _db_status(s: Any) -> dict[str, Any]:
     return {"status": "ok"} if repo.ok else {"status": "degraded", "detail": f"unreachable ({repo.last_error})"}
 
 
+SIM_PROBE_TTL_S = 2.0
+_sim_probe: dict[str, Any] = {"at": 0.0, "error": None}
+_sim_probe_lock = asyncio.Lock()
+
+
+async def _probe_sim(client: Any) -> None:
+    """One shared /v1/health call per 2 s, whatever the traffic (SA-07: a probe per request
+    queued up on the single-worker sim under 100 VUs → 3 s timeouts → false 'sim down')."""
+    async with _sim_probe_lock:
+        if time.monotonic() - _sim_probe["at"] >= SIM_PROBE_TTL_S:
+            try:
+                await client.health()
+                _sim_probe["error"] = None
+            except Exception as e:  # noqa: BLE001
+                _sim_probe["error"] = e
+            _sim_probe["at"] = time.monotonic()
+    if _sim_probe["error"] is not None:
+        raise _sim_probe["error"]
+
+
 @router.get("/health")
 async def health(request: Request) -> dict[str, Any]:
     s = _ctx(request)
     store, client = s.store, s.client
     stats: RequestStats = s.stats
     try:
-        await client.health()
+        await _probe_sim(client)
         stream = "live stream" if s.listener.connected else "stream down, polling every 2s"
         sim = {"status": "degraded" if store.degraded or client.stale else "ok",
                "detail": store.degraded_reason or ("stale data" if client.stale else stream)}
