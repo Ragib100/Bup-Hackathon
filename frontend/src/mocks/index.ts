@@ -148,6 +148,7 @@ function route(method: string, path: string, query: URLSearchParams, init?: Requ
     if (path === "/decisions") return db.decisions.slice(0, Number(query.get("limit") ?? 50));
     if (path === "/settings/mode") return { mode: db.mode };
     if ((m = match(/^\/stations\/([^/]+)\/forecast$/))) return forecast(m[1], (query.get("fuel") ?? "DIESEL") as Fuel);
+    if (path === "/chaos/status") { requireRole("admin"); return { faults: [], events: [] }; }
   }
   if (method === "POST") {
     if (path === "/auth/login") {

@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { ApiError } from "../../../api/client";
 import {
-  useAppState, useChaosClear, useChaosEvent, useChaosFault, useMe, useMode, useSetMode,
+  useAppState, useChaosClear, useChaosEvent, useChaosFault, useChaosStatus, useMe, useMode, useSetMode,
   type ChaosEvent, type ChaosFault,
 } from "../../../api/hooks";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
@@ -52,6 +52,7 @@ export default function Chaos() {
       </div>
 
       <ModeCard />
+      <ActiveNow tick={state.data?.tick} />
 
       {!state.data ? <QueryState isLoading={state.isLoading} error={state.error} /> : (
         <>
@@ -87,6 +88,43 @@ function errText(e: unknown) {
 }
 
 type Add = (text: string, ok: boolean) => void;
+
+const paramText = (p: Record<string, unknown>) =>
+  Object.entries(p).filter(([, v]) => !(Array.isArray(v) && v.length === 0))
+    .map(([k, v]) => `${k.replace(/_ids?$|_types$/, "")}=${Array.isArray(v) ? v.join(",") : String(v)}`).join(" · ") || "all";
+
+/** What the simulator is doing right now (GET /api/chaos/status), refreshed with everything else. */
+function ActiveNow({ tick }: { tick?: number }) {
+  const st = useChaosStatus(true);
+  const d = st.data;
+  const empty = d && d.faults.length === 0 && d.events.length === 0;
+  return (
+    <Card title="Active now">
+      {!d ? <QueryState isLoading={st.isLoading} error={st.error} /> : empty ? (
+        <p className="text-sm text-slate-500">No active faults or events. The simulator runs normally.</p>
+      ) : (
+        <ul className="space-y-1 text-sm">
+          {d.faults.map((f) => (
+            <li key={`f${f.id}`} className="flex flex-wrap gap-2">
+              <span className="rounded bg-critical/10 px-1.5 text-xs font-medium text-critical">FAULT</span>
+              <b>{title(f.type)}</b><span className="text-slate-500">{paramText(f.parameters)}</span>
+              {f.end_wall_time && <span className="text-xs text-slate-400">until {new Date(f.end_wall_time + (f.end_wall_time.endsWith("Z") || f.end_wall_time.includes("+") ? "" : "Z")).toLocaleTimeString()}</span>}
+            </li>
+          ))}
+          {d.events.map((e) => (
+            <li key={`e${e.id}`} className="flex flex-wrap gap-2">
+              <span className={`rounded px-1.5 text-xs font-medium ${e.status === "ACTIVE" ? "bg-watch/15 text-watch" : "bg-slate-100 text-slate-600"}`}>{e.status}</span>
+              <b>{title(e.type)}</b><span className="text-slate-500">{paramText(e.parameters)}</span>
+              <span className="text-xs text-slate-400">
+                ticks {e.start_tick}–{e.end_tick ?? "?"}{tick !== undefined && e.status !== "ACTIVE" ? ` (starts in ${Math.max(0, e.start_tick - tick)})` : ""}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
 
 function ModeCard() {
   const mode = useMode();

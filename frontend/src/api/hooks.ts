@@ -63,6 +63,13 @@ export function useLogout() {
 // --- chaos (admin only; proxies to the simulator's /admin, never used in the decision path) --------
 export type ChaosEvent = { type: string; start_tick: number; duration_ticks: number; parameters: Record<string, unknown> };
 export type ChaosFault = { type: string; duration_seconds: number; parameters: Record<string, unknown> };
+export type ChaosStatus = {
+  faults: { id: number; type: string; end_wall_time?: string; parameters: Record<string, unknown> }[];
+  events: { id: number | string; type: string; start_tick: number; end_tick: number | null; status: string; parameters: Record<string, unknown> }[];
+};
+/** Active faults + scheduled/active events (admin only). */
+export const useChaosStatus = (enabled: boolean) =>
+  useQuery({ queryKey: ["chaos-status"], queryFn: () => api<ChaosStatus>("/chaos/status"), enabled });
 export const useChaosEvent = () => useWrite((e: ChaosEvent) => api<unknown>("/chaos/event", post(e)));
 export const useChaosFault = () => useWrite((f: ChaosFault) => api<unknown>("/chaos/fault", post(f)));
 export const useChaosClear = () => useWrite(() => api<unknown>("/chaos/clear", post()));

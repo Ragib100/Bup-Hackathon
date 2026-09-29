@@ -37,13 +37,13 @@ Sessions 1 · Wave 3 · Depends: AR-01 (build on mocks; real lifecycle data arri
 - Table: time, actor, mode, action, station/fuel/qty, allocation status chip, error code. Row expands to a lifecycle timeline (PENDING → IN_TRANSIT → ARRIVED/FAILED). Cancel button when PENDING (operator).
 - Done when: it renders from mocks, and the cancel button follows the role and status rules.
 
-### AR-06 · Go live: real API + SSE + health `[~]`
+### AR-06 · Go live: real API + SSE + health `[x]`
 Sessions 1 · Wave 3 · Depends: RG-05
 - Turn mocks off by default. `/api/stream` EventSource invalidates queries (reconnect with backoff). Health page (CONTRACTS `Health`): component table, p95, error rate, breaker, stale.
 - Global banners: amber "Data may be stale", red "Degraded mode: showing last known state".
 - Done when: the UI updates every tick with the real backend, and stopping the sim shows the degraded banner.
 
-### AR-07 · Login, roles, chaos panel `[~]`
+### AR-07 · Login, roles, chaos panel `[x]`
 Sessions 1 · Wave 4 · Depends: SA-03, SA-06
 - **Backend ready (SA-03):** real login works now (`admin` / `ADMIN_PASSWORD` from `.env`, more users: `make user-add U=name ROLE=operator`). When this task ships, set `AUTH_READS=true` in `.env.example` so every page needs a login.
 - Login page, `Me` context, logout. Route guard. Role-based buttons.
@@ -60,3 +60,5 @@ Sessions 1 · Wave 4 · Depends: SA-03, SA-06
 2026-09-29 · AR-05 · Decisions page: audit table (time, actor, mode, action, station·fuel·qty, allocation chip, error), row expands to lifecycle timeline PENDING→IN_TRANSIT→ARRIVED/FAILED/CANCELLED + audit fields; Cancel (operator/admin, PENDING only) with confirm + CANNOT_CANCEL message · station/fuel/qty come from in_transit allocation or the linked recommendation (Decision has no such fields); CANNOT_CANCEL added to CONTRACTS error list + types.ts
 2026-09-29 · AR-06 · `pnpm dev` = real backend, `pnpm dev:mock` = mocks; SSE /api/stream refetch throttled to 1/s, reconnect backoff 1→30s, live/reconnecting badge; banners (backend unreachable, degraded + sim detail, stale); Health page (overall, p95, error rate, tick, breaker, stale, 5-component table); NO_DATA/404 shown as "waiting" not errors · NOT yet verified against the real backend (degraded banner when sim stops) → finish that, then mark [x]
 2026-09-29 · AR-07 · login page (safe ?next= redirect, 401/429/network messages), route guard in Layout + global 401 → re-check /auth/me, logout, lib/roles.ts hasRole (nav hides Chaos for non-admins), Chaos page (mode toggle w/ confirm, 5 demo-script buttons from PLAN.md picking ids from the live world, custom event + fault forms, clear faults, activity log); .env.example AUTH_READS=true · blocked: /api/chaos/* needs SA-06 (Saif); buttons show "chaos API not available (SA-06)" until then
+2026-09-29 · AR-06 · (finished by Saif) verified against the real backend in docker via :3000: sim stopped → /api/state degraded=true, health degraded + breaker open + simulator down (ConnectError) → red banner; sim back → recovers on its own; stale_data fault → stale=true → amber banner; all pages 200 · nothing changed in code
+2026-09-29 · AR-07 · (finished by Saif) chaos page now works with SA-06 (its params match the backend's per-type whitelist); added "Active now" card (GET /api/chaos/status: active faults + scheduled/active events with tick countdown), useChaosStatus hook + mock · With AUTH_READS=true in .env every page needs a login; existing .env files may still say false
