@@ -2,6 +2,7 @@
 this template as the fallback.)"""
 
 from app.intel.greedy import RecommendationIn
+from app.schemas import Alert
 from app.sim.models import Snapshot
 
 
@@ -17,4 +18,23 @@ def explain(rec: RecommendationIn, snap: Snapshot) -> tuple[str, str]:
         f"({rec.transit_ticks} ticks in transit) lowers stockout risk from {before:.0%} to {after:.0%}. "
         f"Quantity is limited by {rec.binding}."
     )
+    return text, "template"
+
+
+SEVERITY_ORDER = {"critical": 0, "warning": 1, "info": 2}
+
+
+def summarize_incident(alerts: list[Alert], snap: Snapshot | None) -> tuple[str, str]:
+    """Operator-level summary of the active alerts. Template now; SA-05 adds the LLM (cached, off the tick path)."""
+    if not alerts:
+        return "All clear: no active alerts.", "template"
+    by_type: dict[str, int] = {}
+    for a in alerts:
+        by_type[a.type] = by_type.get(a.type, 0) + 1
+    worst = sorted(alerts, key=lambda a: (SEVERITY_ORDER.get(a.severity, 9), a.id))[:3]
+    crit = sum(a.severity == "critical" for a in alerts)
+    counts = ", ".join(f"{n} {t.replace('_', ' ')}" for t, n in sorted(by_type.items(), key=lambda x: -x[1]))
+    tick = f" at tick {snap.tick}" if snap else ""
+    text = (f"{len(alerts)} active alerts{tick} ({crit} critical): {counts}. "
+            f"Most urgent: " + "; ".join(a.message for a in worst) + ".")
     return text, "template"

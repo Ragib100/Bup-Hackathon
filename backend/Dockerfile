@@ -1,16 +1,22 @@
-FROM ghcr.io/astral-sh/uv:0.8-python3.12-bookworm-slim AS build
+# Build stage: exact deps from uv.lock (no dev deps), bytecode precompiled.
+FROM python:3.12-slim-bookworm AS build
+COPY --from=ghcr.io/astral-sh/uv:0.12.20 /uv /usr/local/bin/uv
 WORKDIR /app
-ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
-COPY pyproject.toml uv.lock* ./
-RUN uv sync --no-dev --no-install-project
-COPY app ./app
-COPY alembic ./alembic
-COPY alembic.ini docker-entrypoint.sh ./
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never \
+    UV_HTTP_TIMEOUT=300 UV_HTTP_RETRIES=10 UV_CONCURRENT_DOWNLOADS=4
+COPY pyproject.toml uv.lock .python-version ./
+RUN uv sync --frozen --no-dev --no-install-project
 
+# Runtime: venv and code in separate layers, so a code change doesn't duplicate the ~600 MB venv.
+# Files stay root-owned (read-only for the non-root app user).
 FROM python:3.12-slim-bookworm
 RUN useradd --create-home --uid 10001 app
 WORKDIR /app
-COPY --from=build --chown=app:app /app /app
+COPY --from=build /app/.venv /app/.venv
+COPY alembic.ini docker-entrypoint.sh ./
+COPY alembic ./alembic
+COPY app ./app
+RUN /app/.venv/bin/python -m compileall -q app alembic
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 USER app
 EXPOSE 8080

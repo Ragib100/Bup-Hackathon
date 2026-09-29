@@ -2,8 +2,11 @@ import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.routes import router
 from app.api.routes_auth import router as auth_router
@@ -48,6 +51,31 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await repo.close()
 
 
+def _error(status: int, code: str, message: str) -> JSONResponse:
+    return JSONResponse({"error": {"code": code, "message": message}}, status_code=status)
+
+
+def add_error_handlers(app: FastAPI) -> None:
+    """Every error uses the CONTRACTS §1 shape; FastAPI's default {"detail": …} never reaches the UI."""
+
+    @app.exception_handler(RequestValidationError)
+    async def validation(_: Request, exc: RequestValidationError) -> JSONResponse:
+        first = exc.errors()[0] if exc.errors() else {}
+        where = ".".join(str(p) for p in first.get("loc", ()) if p != "body")
+        return _error(422, "VALIDATION_ERROR", f"{where}: {first.get('msg', 'invalid input')}".strip(": "))
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http(_: Request, exc: StarletteHTTPException) -> JSONResponse:
+        if isinstance(exc.detail, dict) and "code" in exc.detail:  # raise HTTPException(401, {"code": …})
+            return _error(exc.status_code, str(exc.detail["code"]), str(exc.detail.get("message", "")))
+        return _error(exc.status_code, f"HTTP_{exc.status_code}", str(exc.detail))
+
+    @app.exception_handler(Exception)
+    async def crash(_: Request, exc: Exception) -> JSONResponse:
+        log.exception("unhandled_error", error=type(exc).__name__)
+        return _error(500, "INTERNAL_ERROR", "Unexpected server error")  # no stack traces to clients
+
+
 def create_app() -> FastAPI:
     app = FastAPI(title="FuelOps API", version="0.1.0", lifespan=lifespan)
     stats = RequestStats()
@@ -55,6 +83,7 @@ def create_app() -> FastAPI:
     app.middleware("http")(stats.middleware)
     app.add_middleware(CORSMiddleware, allow_origins=[settings.cors_origin], allow_credentials=True,
                        allow_methods=["GET", "POST", "PUT"], allow_headers=["Content-Type"])
+    add_error_handlers(app)
     app.include_router(router)
     app.include_router(auth_router)
     app.include_router(chaos_router)

@@ -1,37 +1,119 @@
-# TODO SA-02 (Saif): add gitleaks, pip-audit, pnpm audit, trivy.
+# Source → Build → Test → Package → Deploy → Health check (brief §12), plus security scans.
 name: ci
 on:
   pull_request:
   push:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   backend:
+    name: backend · lint + types + tests
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: backend } }
+    services:
+      postgres:  # so the DB tests run for real instead of skipping
+        image: postgres:17
+        env: { POSTGRES_USER: fuelops, POSTGRES_PASSWORD: ci-only-password, POSTGRES_DB: fuelops }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U fuelops" --health-interval 5s --health-retries 10
+    env:
+      POSTGRES_HOST: localhost
+      POSTGRES_PASSWORD: ci-only-password
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-      - run: uv sync
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "0.12.x", enable-cache: true }
+      - run: uv sync --frozen
       - run: uv run ruff check .
+      - run: uv run mypy app
+      - run: uv run alembic upgrade head
       - run: uv run pytest -q
 
   frontend:
+    name: frontend · types + build
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: frontend } }
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
-        with: { version: 10 }
+        with: { version: 10.34.6 }  # same as frontend/Dockerfile
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: pnpm install
+        with: { node-version: 22, cache: pnpm, cache-dependency-path: frontend/pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
       - run: pnpm build
 
-  docker:
+  security:
+    name: security · secrets + dependency audit
     runs-on: ubuntu-latest
-    needs: [backend, frontend]
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t fuelops-backend backend
-      - run: docker build -t fuelops-frontend frontend
+        with: { fetch-depth: 0 }
+      - name: Secret scan (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "0.12.x" }
+      - name: Python dependency audit (pip-audit)
+        working-directory: backend
+        run: |
+          uv export --frozen --no-dev --no-hashes --no-emit-project -o /tmp/requirements.txt
+          uvx pip-audit -r /tmp/requirements.txt
+      - uses: pnpm/action-setup@v4
+        with: { version: 10.34.6 }  # same as frontend/Dockerfile
+      - name: JS dependency audit (high+)
+        working-directory: frontend
+        run: pnpm audit --prod --audit-level high
+
+  package-deploy:
+    name: package · scan · deploy · health check
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE: docker compose --env-file .env -f infra/docker-compose.yml --profile sim
+    steps:
+      - uses: actions/checkout@v4
+      - name: Throwaway CI secrets
+        run: python3 scripts/make_env.py
+      - name: Package (build images)
+        run: $COMPOSE build
+      - name: Image scan (critical fails the build)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: image
+          image-ref: fuelops-backend
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: image
+          image-ref: fuelops-frontend
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          skip-setup-trivy: true
+      - name: Deploy (full stack)
+        run: $COMPOSE up -d --wait --wait-timeout 180
+      - name: Health check
+        run: |
+          curl -fsS localhost:8000/v1/health
+          for i in $(seq 1 30); do
+            curl -fsS localhost:3000/api/health && exit 0
+            sleep 2
+          done
+          exit 1
+      - name: Logs on failure
+        if: failure()
+        run: $COMPOSE logs --no-color --tail=200
+      - name: Tear down
+        if: always()
+        run: $COMPOSE down -v

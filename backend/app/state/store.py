@@ -10,7 +10,7 @@ from typing import Any
 from app.intel.detect import AlertIn
 from app.intel.forecast import Forecast
 from app.intel.risk import Risk
-from app.schemas import Alert, Decision, Recommendation, now
+from app.schemas import Alert, Decision, IncidentSummary, Recommendation, now
 from app.sim.models import Snapshot
 
 
@@ -29,6 +29,7 @@ class Store:
         self.fallbacks: dict[str, int] = {}
         self.last_pipeline_ms: float | None = None
         self._ids = {"alert": 0, "rec": 0, "decision": 0}
+        self.incident: IncidentSummary | None = None  # cached; regenerated when active alert ids change
         self.audit_queue: list[dict[str, Any]] = []  # flushed to audit_log by the repo
         self._subscribers: set[asyncio.Queue[str]] = set()
 

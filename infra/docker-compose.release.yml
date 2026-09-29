@@ -1,0 +1,7 @@
+# Overlay: run released images from GHCR instead of building locally.
+# Used by `make deploy VERSION=v0.1.0`. Rollback = `make deploy VERSION=<previous tag>`.
+services:
+  backend:
+    image: ghcr.io/${GHCR_OWNER:-rashed-48}/fuelops-backend:${VERSION:?set VERSION, e.g. v0.1.0}
+  frontend:
+    image: ghcr.io/${GHCR_OWNER:-rashed-48}/fuelops-frontend:${VERSION:?set VERSION, e.g. v0.1.0}

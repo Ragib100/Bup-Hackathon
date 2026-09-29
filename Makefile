@@ -19,6 +19,9 @@ up: .env  ## Start everything (our simulator + backend + frontend + db + monitor
 	$(COMPOSE) --profile sim up -d --build
 up-app: .env  ## Backend + frontend against another sim: make up-app SIM_BASE_URL=http://host.docker.internal:8000
 	SIM_BASE_URL=$(SIM_BASE_URL) $(COMPOSE) up -d --build backend frontend
+deploy: .env  ## Run released images from GHCR: make deploy VERSION=v0.1.0 (rollback = previous tag)
+	VERSION=$(VERSION) $(COMPOSE) -f infra/docker-compose.release.yml --profile sim up -d --no-build --wait
+
 down: .env  ## Stop everything (data is kept)
 	$(COMPOSE) --profile sim down
 logs: .env  ## Follow logs
@@ -56,4 +59,4 @@ lint:  ## Lint backend + type-check frontend
 	$(UV) run ruff check . && $(UV) run mypy app
 	cd frontend && pnpm lint
 
-.PHONY: help env infra-up db-migrate up up-app down logs ps sim-up sim-run sim-pause sim-step sim-reset check-sim dev-backend dev-frontend install test lint
+.PHONY: help env infra-up db-migrate deploy up up-app down logs ps sim-up sim-run sim-pause sim-step sim-reset check-sim dev-backend dev-frontend install test lint

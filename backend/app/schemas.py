@@ -27,6 +27,7 @@ class Alert(BaseModel):
 class Recommendation(BaseModel):
     id: int
     tick: int
+    updated_tick: int = 0  # tick of the last in-place refresh (approve can pin it: REC_CHANGED in RG-06)
     created_at: str = Field(default_factory=now)
     status: Literal["pending", "approved", "rejected", "submitted", "failed", "expired"] = "pending"
     station_id: str
@@ -65,3 +66,11 @@ class RejectBody(BaseModel):
 
 class ModeBody(BaseModel):
     mode: Literal["manual", "auto"]
+
+
+class IncidentSummary(BaseModel):
+    tick: int
+    alert_ids: list[int]
+    text: str
+    source: Literal["llm", "template"]
+    generated_at: str = Field(default_factory=now)

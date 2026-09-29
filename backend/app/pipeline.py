@@ -15,12 +15,12 @@ from collections.abc import Callable
 from app.config import settings
 from app.decisions.service import DecisionService
 from app.intel.detect import AlertIn, detect
-from app.intel.explain import explain
+from app.intel.explain import explain, summarize_incident
 from app.intel.forecast import Forecast, forecast
 from app.intel.greedy import RecommendationIn, plan
 from app.intel.risk import Risk, assess_risk
 from app.obs.logging import log
-from app.schemas import Recommendation
+from app.schemas import IncidentSummary, Recommendation
 from app.sim.client import SimClient, SimError, SimInvalidResponse
 from app.sim.models import Snapshot
 from app.state.repo import Repo
@@ -42,6 +42,7 @@ class Engine:
         self.runs = 0
         self._wake = asyncio.Event()
         self._last_full = 0.0
+        self._incident_task: asyncio.Task[None] | None = None
 
     def wake(self) -> None:
         self._wake.set()
@@ -161,7 +162,30 @@ class Engine:
         store.risks = {(r.station_id, r.fuel): r for r in risks}
         return fcs, risks
 
+    def _refresh_incident(self) -> None:
+        """Regenerate the incident summary in the background when the set of active alerts changes.
+        The LLM version (SA-05) may take seconds, so it never runs on the tick path."""
+        store = self.store
+        ids = sorted(store.active_alert_keys.values())
+        busy = self._incident_task is not None and not self._incident_task.done()
+        if busy or (store.incident is not None and store.incident.alert_ids == ids):
+            return
+        self._incident_task = asyncio.create_task(self._summarize(ids))
+
+    async def _summarize(self, ids: list[int]) -> None:
+        store = self.store
+        alerts = [store.alerts[i] for i in ids if i in store.alerts]
+        try:
+            text, source = await asyncio.to_thread(summarize_incident, alerts, store.snapshot)
+        except Exception:  # noqa: BLE001
+            log.exception("fallback", component="incident_summary")
+            store.record_fallback("incident_summary")
+            text, source = f"{len(alerts)} active alerts.", "template"
+        store.incident = IncidentSummary(tick=store.snapshot.tick if store.snapshot else 0, alert_ids=ids,
+                                         text=text, source=source)
+
     async def _save(self) -> None:
+        self._refresh_incident()
         if self.repo is not None:
             await self.repo.flush(self.store)
 
@@ -187,8 +211,9 @@ class Engine:
             if key in pending:
                 for k, v in fields.items():
                     setattr(pending[key], k, v)
+                pending[key].updated_tick = tick
             else:
-                rec = Recommendation(id=store.next_id("rec"), tick=tick, **fields)
+                rec = Recommendation(id=store.next_id("rec"), tick=tick, updated_tick=tick, **fields)
                 store.recommendations[rec.id] = rec
                 store.publish("recommendation.created", {"id": rec.id})
         for key, rec in pending.items():

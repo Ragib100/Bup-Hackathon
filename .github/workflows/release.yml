@@ -1,10 +1,32 @@
-# TODO SA-02 (Saif): on tag v*, build + push images to GHCR (rollback = redeploy previous tag).
+# Tag a version (git tag v0.1.0 && git push --tags) → images pushed to GHCR with that tag.
+# Deploy/rollback any version: make deploy VERSION=v0.1.0 (rollback = the previous tag).
 name: release
 on:
   push:
     tags: ["v*"]
+
+permissions:
+  contents: read
+  packages: write
+
 jobs:
-  placeholder:
+  images:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [backend, frontend]
     steps:
-      - run: echo "TODO SA-02"
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.service }}
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/fuelops-${{ matrix.service }}:${{ github.ref_name }}
+            ghcr.io/${{ github.repository_owner }}/fuelops-${{ matrix.service }}:sha-${{ github.sha }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}

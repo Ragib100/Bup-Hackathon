@@ -41,5 +41,6 @@ git push                                 # 3. only if Claude says the push faile
 | `port is already allocated` | `make down`, or stop whatever is using that port |
 | push `rejected` / pull says `divergent branches` | someone pushed first: `git pull --rebase` then `git push` (run once: `git config pull.rebase true` so plain `git pull` does this) |
 | `git pull` / push says conflict | open Claude: `I have a merge conflict, help me fix it` |
+| Want an older version back (rollback) | `make deploy VERSION=v0.1.0` (any earlier tag) |
 | Sim not responding | `make sim-reset` or `make down && make up` |
 | Claude says a task is blocked | the "Depends" task isn't merged yet. Pick your next unblocked task |

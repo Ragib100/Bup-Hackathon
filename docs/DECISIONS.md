@@ -17,3 +17,4 @@ Format: `YYYY-MM-DD | decision | why`. Newest last. One line each.
 2026-09-29 | Postgres 17 (not 16) | image already cached on dev machines; no feature difference for us
 2026-09-29 | ESLint 9 + typescript-eslint + react-hooks for frontend lint | catches hook bugs tsc misses; also bans dangerouslySetInnerHTML/localStorage per frontend rules
 2026-09-29 | Next.js 16 App Router (React 19), client pages + standalone server; /api proxied by next.config rewrites | team preference; file-based routing; one node container replaces nginx
+2026-09-29 | Backend image = python:3.12-slim + copied uv binary (0.12.20) | same uv as uv.lock, one base image to download; venv/code split layers keep rebuilds small

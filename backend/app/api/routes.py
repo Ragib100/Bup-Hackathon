@@ -11,8 +11,9 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from app.decisions.service import DecisionError
+from app.intel.explain import summarize_incident
 from app.obs.requests import RequestStats
-from app.schemas import Alert, Decision, ModeBody, Recommendation, RejectBody
+from app.schemas import Alert, Decision, IncidentSummary, ModeBody, Recommendation, RejectBody
 from app.sim.client import SimError
 from app.sim.models import ACTIVE_ALLOCATION
 
@@ -124,6 +125,18 @@ async def station_forecast(request: Request, station_id: str, fuel: str = Query(
 async def alerts(request: Request, active: bool = True, limit: int = Query(100, le=500)) -> list[Alert]:
     items = sorted(_ctx(request).store.alerts.values(), key=lambda a: a.id, reverse=True)
     return [a for a in items if not active or a.resolved_at is None][:limit]
+
+
+@router.get("/incidents/summary", response_model=IncidentSummary)
+async def incident_summary(request: Request) -> IncidentSummary:
+    """Cached summary of the active alerts (regenerated off the tick path when they change)."""
+    store = _ctx(request).store
+    if store.incident is not None:
+        return store.incident  # type: ignore[no-any-return]
+    ids = sorted(store.active_alert_keys.values())
+    text, source = summarize_incident([store.alerts[i] for i in ids], store.snapshot)
+    return IncidentSummary(tick=store.snapshot.tick if store.snapshot else 0, alert_ids=ids,
+                           text=text, source=source)
 
 
 @router.get("/recommendations", response_model=list[Recommendation])

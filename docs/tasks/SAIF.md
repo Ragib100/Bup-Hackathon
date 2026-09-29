@@ -11,7 +11,7 @@ Sessions 1 · Wave 1 · Depends: none · Unblocks: SA-02, RG-03 (needs Postgres)
 - `Makefile` at the root with simple commands: `make up`, `make down`, `make logs`, `make sim-run`, `make sim-pause`, `make sim-reset`, `make test`, `make lint`.
 - Done when: `make up`, then `curl localhost:8000/v1/health` returns ok, and Grafana opens on :3001.
 
-### SA-02 · App services in compose + CI/CD `[ ]`
+### SA-02 · App services in compose + CI/CD `[x]`
 Sessions 2 · Wave 2 · Depends: SA-01, RG-01, AR-01
 - **Starting point:** basic `.github/workflows/ci.yml` exists; add the security scans + release.yml.
 - Add backend + frontend to compose (`depends_on: service_healthy`, `read_only`, tmpfs, non-root). Only frontend :3000, grafana :3001, and sim :8000 are published.
@@ -52,3 +52,4 @@ Sessions 1 · Wave 4 · Depends: RG-05, SA-03 (endpoints need a login cookie)
 ---
 ## Log (newest last: date · task · what changed · notes for next task)
 2026-09-29 · SA-01 · compose: postgres:17 (localhost-only port, healthcheck, volume), prometheus v2.55.1, grafana 11.3.1 on :3001, networks internal/public, secrets only to backend+postgres; Makefile: `make env` (random secrets via scripts/make_env.py), `infra-up`, `db-migrate`, --env-file .env. Verified: sim health ok, grafana 200, postgres healthy · Next: SA-02 (compose app build + CI).
+2026-09-29 · SA-02 · backend+frontend in compose (healthchecks, read_only, non-root, frontend healthcheck); backend Dockerfile: uv 0.12.20 binary + python:3.12-slim, `--frozen`, venv and code in separate layers (code change ≠ +600 MB), root-owned code, bytecode precompiled, entrypoint runs alembic; CI: backend (ruff, mypy, alembic, pytest w/ postgres service), frontend (lint, build), security (gitleaks, pip-audit, pnpm audit high), package-deploy (compose build → trivy CRITICAL → up --wait → health via :3000 + :8000, logs on failure); release.yml tag v* → GHCR; `make deploy VERSION=` (rollback = previous tag). Verified locally: `make up` → 6 services healthy, /api/health all ok via nginx, SSE through proxy, SPA routes 200 · Not yet verified: CI on GitHub (needs a push) · Gotcha: disk filled up (49 GB); run `docker image prune -f` after rebuilds · Next: SA-03 auth.
