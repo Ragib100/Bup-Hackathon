@@ -60,6 +60,10 @@ class Decision(BaseModel):
     note: str | None = None
 
 
+class ApproveBody(BaseModel):
+    updated_tick: int | None = Field(default=None, ge=0)  # the version the operator reviewed (REC_CHANGED)
+
+
 class RejectBody(BaseModel):
     reason: str = Field(default="", max_length=300)
 

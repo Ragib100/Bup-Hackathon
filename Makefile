@@ -45,6 +45,9 @@ user-add:  ## Add/update a login: make user-add U=rashed ROLE=operator (asks for
 db-migrate:  ## Apply database migrations (needs postgres running)
 	$(UV) run alembic upgrade head
 
+chaos-demo:  ## Demo crisis via the chaos API: make chaos-demo (all) or S=1..4 / S=clear
+	infra/scripts/demo_crisis.sh $(or $(S),all)
+
 check-sim:  ## Judge rule: verify our code works with the simulator at SIM=<url>
 	$(UV) run python -m app.sim.check $(SIM)
 
@@ -62,4 +65,4 @@ lint:  ## Lint backend + type-check frontend
 	$(UV) run ruff check . && $(UV) run mypy app
 	cd frontend && pnpm lint
 
-.PHONY: help env infra-up user-add db-migrate deploy up up-app down logs ps sim-up sim-run sim-pause sim-step sim-reset check-sim dev-backend dev-frontend install test lint
+.PHONY: chaos-demo help env infra-up user-add db-migrate deploy up up-app down logs ps sim-up sim-run sim-pause sim-step sim-reset check-sim dev-backend dev-frontend install test lint

@@ -106,3 +106,24 @@ async def test_open_breaker_skips_snapshot_attempts() -> None:
     for _ in range(5):
         await engine.run_once()
     assert calls["n"] == 0 and store.degraded
+
+
+async def test_updated_tick_moves_only_when_the_shipment_changes() -> None:
+    """Numbers drift every tick; only a different route/depot or a big quantity change is a new version."""
+    from dataclasses import replace
+
+    from app.intel.greedy import RecommendationIn
+
+    engine, store, client = make()
+    for st in client.next.stations:
+        for f in st.inventory:
+            st.inventory[f] = 0.05 * st.capacity[f]
+    await engine.run_once()
+    rec = next(r for r in store.recommendations.values() if r.status == "pending")
+    base = RecommendationIn(rec.station_id, rec.depot_id, rec.route_id, rec.fuel, rec.quantity, "r", [], [], {
+        "risk_before": 0.9, "risk_after": 0.1, "hours_before": 3.0, "hours_after": None}, 0.8)
+    first = rec.updated_tick
+    engine._merge_recommendations(first + 1, [replace(base, quantity=rec.quantity + 100)])
+    assert rec.updated_tick == first and rec.quantity == base.quantity + 100  # refreshed, same version
+    engine._merge_recommendations(first + 2, [replace(base, route_id="route-other")])
+    assert rec.updated_tick == first + 2

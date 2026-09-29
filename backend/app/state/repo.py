@@ -32,6 +32,7 @@ class Repo:
         self._saved: dict[tuple[str, int], str] = {}  # (kind, id) -> digest last written
         self._last_tick: int | None = None
         self._saves = 0
+        self._flush_lock = asyncio.Lock()  # pipeline and decisions both flush; never write the audit queue twice
 
     async def close(self) -> None:
         await self.engine.dispose()
@@ -97,7 +98,12 @@ class Repo:
 
     # --- per-tick flush -----------------------------------------------------------------
     async def flush(self, store: Store) -> None:
-        """Write what changed since the last flush. Called by the pipeline after every run."""
+        """Write what changed since the last flush. Called by the pipeline after every run and by
+        decisions right before a POST (the idempotency key must be on disk first)."""
+        async with self._flush_lock:
+            await self._flush(store)
+
+    async def _flush(self, store: Store) -> None:
         snap = store.snapshot
         rows: dict[str, list[dict[str, Any]]] = {"alert": [], "rec": [], "decision": []}
         pending_digests: dict[tuple[str, int], str] = {}

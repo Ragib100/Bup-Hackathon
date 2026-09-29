@@ -85,7 +85,7 @@ class Store:
     def reset_for_new_run(self) -> None:
         """Simulator was reset (tick went backwards): drop world-derived state, keep history."""
         for rec in self.recommendations.values():
-            if rec.status == "pending":
+            if rec.status in ("pending", "approved"):  # approved = frozen retry for the old world
                 rec.status = "expired"
         for key in list(self.active_alert_keys):
             self.alerts[self.active_alert_keys.pop(key)].resolved_at = now()

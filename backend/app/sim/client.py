@@ -114,7 +114,7 @@ def _validate_list[T: BaseModel](model: type[T], data: Any, path: str) -> list[T
 class SimClient:
     def __init__(
         self, base_url: str, timeout_s: float = 3.0, retries: int = 3,
-        transport: httpx.AsyncBaseTransport | None = None, backoff_s: float = 0.2,
+        transport: httpx.AsyncBaseTransport | None = None, backoff_s: float = 0.2, max_in_flight: int = 4,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.retries, self.backoff_s = retries, backoff_s
@@ -122,6 +122,9 @@ class SimClient:
         self.stale = False
         self.last_ok: float | None = None
         self._http = httpx.AsyncClient(base_url=self.base_url, timeout=timeout_s, transport=transport)
+        # At most N requests in flight. The sim has a small DB pool (5+10) and keeps working on requests we
+        # already gave up on, so unbounded parallel retries could pile up and hang a slow simulator.
+        self._slots = asyncio.Semaphore(max_in_flight)
 
     async def close(self) -> None:
         await self._http.aclose()
@@ -133,9 +136,10 @@ class SimClient:
             raise SimUnavailable("circuit open")
         err: SimError = SimUnavailable("no attempt")
         for attempt in range(self.retries + 1):
-            started = time.perf_counter()
             try:
-                r = await self._http.request(method, path, **kw)
+                async with self._slots:
+                    started = time.perf_counter()
+                    r = await self._http.request(method, path, **kw)
             except httpx.TransportError as e:  # includes timeouts
                 record_sim_request(path, "timeout" if isinstance(e, httpx.TimeoutException) else "conn_error",
                                    time.perf_counter() - started)
@@ -246,6 +250,25 @@ class SimClient:
         path = f"/v1/allocations/{allocation_id}/cancel"
         return _validate(Allocation, await self._request("POST", path), path)
 
+    # --- admin (chaos panel + tests only, NEVER the decision path) -------------------------------
+    async def admin(self, method: str, path: str, body: dict[str, Any] | None = None) -> Any:
+        """/admin bypasses the sim's own faults, so it skips our breaker too: "clear faults" must work
+        while the breaker is open. No retries (not idempotent), no effect on stale/breaker state."""
+        if not path.startswith("/admin/"):
+            raise ValueError(f"not an admin path: {path}")
+        started = time.perf_counter()
+        try:
+            r = await self._http.request(method, path, json=body)
+        except httpx.TransportError as e:
+            record_sim_request(path, "conn_error", time.perf_counter() - started)
+            raise SimUnavailable(f"{type(e).__name__}: {e}") from e
+        record_sim_request(path, str(r.status_code), time.perf_counter() - started)
+        if r.status_code >= 400:
+            raise SimDomainError(r.status_code, *_parse_error(r))
+        try:
+            return r.json()
+        except ValueError as e:
+            raise SimInvalidResponse(f"{path}: non-JSON {r.status_code} response") from e
 
 async def _main() -> None:
     """`uv run python -m app.sim.client [URL]`: print a one-screen summary of the live world."""

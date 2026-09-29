@@ -13,7 +13,7 @@ import time
 from collections.abc import Callable
 
 from app.config import settings
-from app.decisions.service import DecisionService
+from app.decisions.service import DecisionError, DecisionService
 from app.intel.detect import AlertIn, detect
 from app.intel.explain import explain, get_explainer, summarize_incident
 from app.intel.forecast import Forecast, forecast
@@ -30,6 +30,13 @@ from app.state.store import Store
 POLL_INTERVAL_S = 2.0
 LIVE_REFRESH_S = 10.0  # with SSE up, ticks wake us; this only catches changes while PAUSED
 SYS_DEGRADED, SYS_INVALID = "sys:sim_degraded", "sys:sim_invalid_response"
+
+
+def _materially_changed(cur: Recommendation, new: RecommendationIn) -> bool:
+    """Only a different shipment is a new version; numbers drift a little every tick and the operator
+    should not get REC_CHANGED for that (approve re-checks and clamps the quantity anyway)."""
+    return (cur.depot_id, cur.route_id) != (new.depot_id, new.route_id) or \
+        abs(cur.quantity - new.quantity) >= max(500.0, 0.1 * cur.quantity)
 
 
 class Engine:
@@ -119,6 +126,7 @@ class Engine:
             store.reset_for_new_run()
         store.set_snapshot(snap)
         self.decisions.track()
+        await self.decisions.retry_frozen()
 
         fcs, risks = self._intel(snap)
         metrics.observe_forecast(snap, fcs)
@@ -155,7 +163,10 @@ class Engine:
         if self.mode == "auto" and not snap.stale and self.client.breaker.state == "closed":
             for rec in list(store.recommendations.values()):
                 if rec.status == "pending" and rec.confidence >= settings.auto_confidence_min:
-                    await self.decisions.approve(rec.id, actor="auto", mode="auto")
+                    try:
+                        await self.decisions.approve(rec.id, actor="auto", mode="auto")
+                    except DecisionError as e:  # e.g. an operator decided it in the meantime
+                        log.info("auto_approve_skipped", rec_id=rec.id, code=e.code)
         await self._save()
 
     def _intel(self, snap: Snapshot) -> tuple[dict[tuple[str, str], Forecast], list[Risk]]:
@@ -213,8 +224,12 @@ class Engine:
         store, snap = self.store, self.store.snapshot
         assert snap is not None
         pending = {(r.station_id, r.fuel): r for r in store.recommendations.values() if r.status == "pending"}
+        # approved = frozen submit being retried: don't propose a second shipment for the same need
+        frozen = {(r.station_id, r.fuel) for r in store.recommendations.values() if r.status == "approved"}
         keep = set()
         for p in planned:
+            if (p.station_id, p.fuel) in frozen:
+                continue
             try:
                 text, source = explain(p, snap)
             except Exception:  # noqa: BLE001
@@ -227,9 +242,11 @@ class Engine:
             key = (p.station_id, p.fuel)
             keep.add(key)
             if key in pending:
+                cur = pending[key]
+                if _materially_changed(cur, p):  # new version → an approve of the old one gets REC_CHANGED
+                    cur.updated_tick = tick
                 for k, v in fields.items():
-                    setattr(pending[key], k, v)
-                pending[key].updated_tick = tick
+                    setattr(cur, k, v)
             else:
                 rec = Recommendation(id=store.next_id("rec"), tick=tick, updated_tick=tick, **fields)
                 store.recommendations[rec.id] = rec

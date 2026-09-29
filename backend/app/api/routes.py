@@ -15,7 +15,7 @@ from app.decisions.service import DecisionError
 from app.intel.explain import summarize_incident
 from app.intel.forecast import VERSION as FORECAST_VERSION
 from app.obs.requests import RequestStats
-from app.schemas import Alert, Decision, IncidentSummary, ModeBody, Recommendation, RejectBody
+from app.schemas import Alert, ApproveBody, Decision, IncidentSummary, ModeBody, Recommendation, RejectBody
 from app.sim.client import SimError
 from app.sim.models import ACTIVE_ALLOCATION
 
@@ -151,9 +151,10 @@ async def recommendations(request: Request, status: str | None = "pending") -> l
 
 
 @router.post("/recommendations/{rec_id}/approve", response_model=Decision, dependencies=DECIDE)
-async def approve(request: Request, rec_id: int, me: Operator) -> Any:
+async def approve(request: Request, rec_id: int, me: Operator, body: ApproveBody | None = None) -> Any:
     try:
-        d = await _ctx(request).decisions.approve(rec_id, actor=me.username)
+        d = await _ctx(request).decisions.approve(rec_id, actor=me.username,
+                                                  updated_tick=body.updated_tick if body else None)
     except DecisionError as e:
         return _err(e.status, e.code, e.message)
     _ctx(request).engine.wake()

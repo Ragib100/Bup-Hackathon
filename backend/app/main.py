@@ -41,7 +41,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await users.load()
     await users.seed_admin()
     app.state.users = users
-    decisions = DecisionService(store, client)
+    decisions = DecisionService(store, client, repo)
     engine = Engine(store, client, decisions, repo)
     listener = StreamListener(settings.sim_base_url, engine.wake)
     engine.stream_connected = lambda: listener.connected

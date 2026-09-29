@@ -23,3 +23,5 @@ Format: `YYYY-MM-DD | decision | why`. Newest last. One line each.
 2026-09-29 | node-exporter (host) + backend process metrics, no cAdvisor | covers CPU/memory for the brief with one small image; cAdvisor needs privileged mounts
 2026-09-29 | Grafana dashboards generated from infra/grafana/make_dashboards.py | one place to edit 44 panels; JSON committed for provisioning
 2026-09-29 | LLM text cached by (rec id, route, qty/500 L, hours, risk) instead of updated_tick | recs refresh every tick; per-tick keys would call Claude several times a second
+2026-09-29 | Max 4 simulator requests in flight (semaphore in client.py) | the sim's DB pool is 5+10 and keeps serving requests we gave up on; unbounded parallel retries hung it once in testing
+2026-09-29 | /admin calls skip our breaker and retries | the sim's /admin bypasses faults, so "Clear faults" must work while the breaker is open
