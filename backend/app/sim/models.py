@@ -2,11 +2,20 @@
 statuses/fuels are plain strings, timestamps may or may not carry a timezone."""
 
 from datetime import datetime
+from enum import StrEnum
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
 FuelMap = dict[str, float]  # fuel type -> liters; fuel types come from the data
+
+
+class Fuel(StrEnum):
+    """Known fuels (for validation/UI). Logic must still iterate the data's keys, not this enum."""
+
+    DIESEL = "DIESEL"
+    PETROL = "PETROL"
+    OCTANE = "OCTANE"
 
 
 class SimModel(BaseModel):

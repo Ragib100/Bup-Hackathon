@@ -1,6 +1,6 @@
 # backend/
 
-Python 3.12, uv, FastAPI, Pydantic v2, SQLAlchemy 2 async, Alembic, httpx, tenacity, OR-Tools, structlog, prometheus-fastapi-instrumentator.
+Python 3.12, uv, FastAPI, Pydantic v2, SQLAlchemy 2 async, Alembic, httpx, OR-Tools, structlog, prometheus-fastapi-instrumentator.
 API contract of the simulator: `docs/SIMULATOR.md`. Design: `docs/ARCHITECTURE.md`.
 
 ```

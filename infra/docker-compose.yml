@@ -11,7 +11,7 @@ x-app: &app
       required: false
 
 services:
-  simulator:
+  simulator-api:  # same service name as the organizers' compose, so the backend URL matches
     image: asifmahmoud414/bup-fuel-supply-simulator:1.0.0
     profiles: ["sim"]
     environment:
@@ -29,7 +29,7 @@ services:
     <<: *app
     build: ../backend
     environment:
-      SIM_BASE_URL: ${SIM_BASE_URL:-http://simulator:8000}
+      SIM_BASE_URL: ${SIM_BASE_URL:-http://simulator-api:8000}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
     tmpfs: [/tmp]
     extra_hosts: ["host.docker.internal:host-gateway"]  # lets SIM_BASE_URL point at a sim on the host

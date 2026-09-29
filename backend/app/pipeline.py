@@ -15,7 +15,7 @@ from app.intel.greedy import RecommendationIn, plan
 from app.intel.risk import assess_risk
 from app.obs.logging import log
 from app.schemas import Recommendation
-from app.sim.client import SimClient, SimError
+from app.sim.client import SimClient, SimError, SimInvalidResponse
 from app.state.store import Store
 
 
@@ -44,6 +44,15 @@ class Engine:
         started = time.perf_counter()
         try:
             snap = await self.client.snapshot()
+        except SimInvalidResponse as e:
+            # sim answered but with garbage: keep last good snapshot, alert, don't flip to degraded
+            log.warning("sim_invalid_response", error=str(e))
+            store.record_fallback("sim_invalid_response")
+            store.sync_alerts(store.snapshot.tick if store.snapshot else 0, [
+                AlertIn("sim_invalid_response", "sim_invalid_response", "warning",
+                        f"Simulator returned an invalid response, keeping last known state ({e})"),
+            ])
+            return
         except SimError as e:
             if not store.degraded:
                 log.warning("degraded_mode_on", reason=str(e))

@@ -12,3 +12,5 @@ Format: `YYYY-MM-DD | decision | why`. Newest last. One line each.
 2026-09-29 | uv (Python), pnpm (JS) | fast, lockfile-reproducible installs
 2026-09-29 | 4 owners by area (Ragib backend, Rashed AI/intel, Arafat frontend, Saif devops/sec/obs/LLM-explain) | parallel work, few merge conflicts; CONTRACTS.md + mocks/fixtures decouple them
 2026-09-29 | Makefile wrapper for compose/test commands | one short command per action for beginners
+2026-09-29 | Hand-rolled retry + circuit breaker instead of tenacity | ~40 lines, fully tested, one dependency fewer
+2026-09-29 | Compose sim service named `simulator-api` | identical to organizers' compose, so SIM_BASE_URL is the same in both

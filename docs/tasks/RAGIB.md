@@ -13,11 +13,11 @@ Sessions 1 · Wave 1 · Depends: none · Unblocks: RG-02, RG-03, SA-02
 - ruff + mypy + pytest config in `pyproject.toml`, and one smoke test.
 - Done when: `uv run pytest -q` passes, `uv run uvicorn app.main:app --port 8080` serves `/api/health`.
 
-### RG-02 · Simulator models + resilient client `[ ]`
+### RG-02 · Simulator models + resilient client `[x]`
 Sessions 2 · Wave 1 · Depends: RG-01 · Unblocks: RG-04, RS-02
 - **Starting point:** MVP in `sim/models.py`, `sim/client.py`, `sim/check.py`, tests in `tests/test_client.py`. Review, harden, extend tests.
 - `app/sim/models.py`: Pydantic models for every sim payload + `Fuel` StrEnum + `Snapshot` (see CONTRACTS §3).
-- `app/sim/client.py`: one method per /v1 endpoint; timeout 3s; tenacity retry (3×, exp backoff + jitter) on 503/timeout only; circuit breaker (open after 5 fails, half-open after 15s); parses both error shapes; sets `stale` from `X-Simulator-Stale`; raises typed errors (`SimUnavailable`, `SimDomainError(code)`).
+- `app/sim/client.py`: one method per /v1 endpoint; timeout 3s; retry (3×, exp backoff + jitter) on 503/timeout only; circuit breaker (open after 5 fails, half-open after 15s); parses both error shapes; sets `stale` from `X-Simulator-Stale`; raises typed errors (`SimUnavailable`, `SimDomainError(code)`).
 - `build_snapshot()` gathers everything in parallel (asyncio.gather). demand-history uses `limit=1200` (~100 ticks).
 - **Invalid responses:** a Pydantic `ValidationError` or non-JSON 2xx must be raised as `SimInvalidResponse(SimError)`, so the pipeline keeps the last snapshot and raises a `sim_invalid_response` alert (today it escapes to `pipeline_crash`). `create_allocation` accepts any 2xx (the guide says both 200 and 201 for an idempotent replay).
 - Tests with `httpx.MockTransport`: success, 503 retry, breaker opens, stale header, 409 parsing, invalid payload → `SimInvalidResponse`, replay returning 200.
@@ -66,3 +66,4 @@ Sessions 1 · Wave 4 · Depends: RG-06
 ---
 ## Log (newest last: date · task · what changed · notes for next task)
 2026-09-29 · RG-01 · uv.lock + .python-version (3.12) added; ruff line-length 120; fixed mypy ignores, /api/health typing, reroute test. 12 tests + ruff + mypy green. Live check vs sim: health ok, 5 recs/8 alerts at tick 60, approve → allocation ARRIVED, double approve → 409 NOT_PENDING, check-sim COMPATIBLE · Next: RG-02 hardening; first `uv sync` downloads ~70 pkgs (slow on weak Wi-Fi).
+2026-09-29 · RG-02 · client: one typed method per /v1 endpoint, SimInvalidResponse (bad JSON/shape, breaker untouched), any 2xx on POST, demand-history 1200 + clamp, snapshot stale if any response stale, half-open recovery; pipeline keeps last snapshot + `sim_invalid_response` alert; Fuel StrEnum; `python -m app.sim.client` summary. 25 tests green. Live faults verified: stale_data → stale=True, unavailable → breaker opens after 5. Compose service renamed `simulator-api` (matches organizers' compose) · Next: RG-03 needs SA-01 Postgres; RG-04/05 can start.

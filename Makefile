@@ -18,7 +18,7 @@ ps:  ## Show running services
 	$(COMPOSE) --profile sim ps
 
 sim-up:  ## Start only the simulator (for local dev)
-	$(COMPOSE) --profile sim up -d simulator
+	$(COMPOSE) --profile sim up -d simulator-api
 sim-run:  ## Simulator: start ticking
 	curl -s -X POST $(SIM)/admin/run; echo
 sim-pause:  ## Simulator: pause

@@ -55,7 +55,7 @@ checking something in the browser, telling a teammate they're unblocked, and any
 - `docs/CONTRACTS.md` is shared: change it only together with the code on both sides, and say so in the handoff.
 
 ## Stack
-Python 3.12 · uv · FastAPI · Pydantic v2 · SQLAlchemy 2 async + Alembic · PostgreSQL 16 · httpx + tenacity · OR-Tools
+Python 3.12 · uv · FastAPI · Pydantic v2 · SQLAlchemy 2 async + Alembic · PostgreSQL 16 · httpx (hand-rolled retry + breaker) · OR-Tools
 React 18 + Vite + TS · TanStack Query · Tailwind v4 · Recharts · pnpm
 Docker Compose · Prometheus · Grafana · structlog · k6 · GitHub Actions
 LLM: Claude API `claude-haiku-4-5-20251001`, template fallback always.
