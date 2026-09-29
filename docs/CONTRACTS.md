@@ -131,6 +131,7 @@ def assess_depot_risk(snap: Snapshot, horizon: int = 96) -> list[DepotRisk]  # n
 @dataclass class AlertIn: key; type; severity; message; station_id=None; depot_id=None; route_id=None; fuel=None
 def detect(snap: Snapshot, risks: list[Risk], fcs: dict[Key, Forecast],
            first_seen_supply: dict[str, float]) -> list[AlertIn]
+# first_seen_supply (store memory): "<arrival id>" = first quantity, "<arrival id>@tick" = first planned tick
 
 # intel/greedy.py (Rashed); intel/optimize.py has the SAME signature and falls back to greedy. Never raises.
 @dataclass class RecommendationIn: station_id; depot_id; route_id; fuel; quantity; reason; signals;
