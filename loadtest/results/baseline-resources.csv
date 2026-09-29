@@ -1,15 +1,15 @@
 time,process,cpu_pct,mem_usage
-14:09:47,fuelops-simulator-1,65.35%,68.68MiB / 14.46GiB
-14:09:47,local-backend-208879,16.0%,136MiB
-14:09:54,fuelops-simulator-1,54.89%,69.88MiB / 14.46GiB
-14:09:54,local-backend-208879,19.0%,136MiB
-14:10:02,fuelops-simulator-1,73.33%,76.89MiB / 14.46GiB
-14:10:02,local-backend-208879,31.0%,136MiB
-14:10:09,fuelops-simulator-1,67.11%,69.55MiB / 14.46GiB
-14:10:09,local-backend-208879,30.0%,136MiB
-14:10:16,fuelops-simulator-1,62.67%,69.36MiB / 14.46GiB
-14:10:16,local-backend-208879,39.0%,137MiB
-14:10:24,fuelops-simulator-1,71.03%,70.07MiB / 14.46GiB
-14:10:24,local-backend-208879,44.0%,139MiB
-14:10:31,fuelops-simulator-1,71.23%,69.8MiB / 14.46GiB
-14:10:31,local-backend-208879,43.0%,139MiB
+14:16:19,fuelops-simulator-1,68.19%,70.8MiB / 14.46GiB
+14:16:19,local-backend-221208,21.0%,184MiB
+14:16:26,fuelops-simulator-1,69.82%,70.87MiB / 14.46GiB
+14:16:26,local-backend-221208,19.8%,136MiB
+14:16:33,fuelops-simulator-1,62.86%,70.73MiB / 14.46GiB
+14:16:33,local-backend-221208,24.0%,136MiB
+14:16:41,fuelops-simulator-1,77.69%,73.24MiB / 14.46GiB
+14:16:41,local-backend-221208,32.0%,137MiB
+14:16:48,fuelops-simulator-1,72.09%,72.84MiB / 14.46GiB
+14:16:48,local-backend-221208,49.0%,138MiB
+14:16:55,fuelops-simulator-1,69.96%,72.73MiB / 14.46GiB
+14:16:55,local-backend-221208,48.0%,138MiB
+14:17:03,fuelops-simulator-1,81.90%,81.13MiB / 14.46GiB
+14:17:03,local-backend-221208,26.0%,140MiB
